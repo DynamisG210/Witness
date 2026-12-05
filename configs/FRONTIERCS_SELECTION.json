@@ -1,0 +1,26 @@
+{
+ "rule": "FrontierCS algorithmic, type default (checker), >=20 test cases, gpt-6-sol-high single-attempt score < 50 (headroom); 4 drawn with seed 20261204 before any run; DEV = odd-numbered cases, blind = even-numbered",
+ "pool_size": 12,
+ "problems": [
+  {
+   "problem_id": "44",
+   "gpt6_sol_high_score": 47.1,
+   "cases": 20
+  },
+  {
+   "problem_id": "164",
+   "gpt6_sol_high_score": 37.8,
+   "cases": 150
+  },
+  {
+   "problem_id": "168",
+   "gpt6_sol_high_score": 45.4,
+   "cases": 150
+  },
+  {
+   "problem_id": "227",
+   "gpt6_sol_high_score": 2.4,
+   "cases": 50
+  }
+ ]
+}

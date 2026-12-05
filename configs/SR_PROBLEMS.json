@@ -1,0 +1,12 @@
+{
+  "benchmark": "LLM-SRBench LSR-Synth",
+  "pilot": {
+    "problems": ["BPG0", "CRK3", "MatSci1", "PO1"],
+    "rule": "first problem by index in each domain whose linear fit leaves NMSE > 0.05 and whose cubic-polynomial fit is at least 10x worse out of domain than in domain (analysis/sr_problem_selection.py)"
+  },
+  "held_out": {
+    "problems": ["BPG1", "BPG2", "BPG3", "BPG6", "CRK0", "CRK1", "CRK2", "CRK5", "MatSci0", "MatSci2", "MatSci5", "MatSci6", "PO0", "PO2", "PO3", "PO4"],
+    "rule": "pre-selected by index before the method was locked. Baseline errors and some partial-method results on these problems were seen during development, so they are pre-selected problems, not a strictly independent held-out set"
+  },
+  "sealed_generalization": "SEALED_GENERALIZATION_SET.json"
+}
