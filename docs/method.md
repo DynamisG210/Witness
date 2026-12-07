@@ -60,4 +60,25 @@ An analysis may carry a one-line `purpose`. The system keeps every purpose with 
 | Cost | compact diagnostics and instructions (`open_labc`) | fewer tokens, lower quality |
 | Second domain | gas-sensor drift classification (`open_labml`) | excluded: DEV does not track deployment there |
 
+## Later variants on top of the locked arms
+
+A second round tried to push the locked arms further. Each variant keeps its base arm's code paths (`lean.BASE_ARM`) and adds one change. None passed the pre-set paired gate against its base, so both locked arms are unchanged.
+
+| Variant | Base | Change |
+| --- | --- | --- |
+| `open_labq` | `open_labnl` | Analysis-only replies (`{"submit": false, "analysis": ...}`) run at once without using an evaluation; capped per evaluation and per search (a lower cap was also tried). Large gains on some boards, losses on others, about twice the tokens. |
+| `open_labx` | `open_labnl` | System extrapolation check: refit the best program without each input's tails. |
+| `open_labnlh`, `open_labnlhq` | `open_labnl` | `analyze` also receives the fitted predictions of every measured program (and analysis-only replies). |
+| `open_labmca`, `open_labmcaq` | `open_labnl` | System mechanism account: leave-one-term-out refits of the best program and author-named candidate tests. More tokens, no gain. |
+| `open_labparam` | `open_labnl` | Same view as `open_labnl`; label for an evaluator-setting run. |
+| `open_aleq` | `open_alelab` | Analysis-only replies. |
+| `open_aleinst`, `open_aleautoinst` | `open_alelab` | Program instrumentation: the program writes `W key=value` summary lines to standard error, shown per case as a trace (invited, or with a trace block in every program). |
+| `open_aledelta` | `open_alelab` | Per-case change of the latest program against the best. |
+| `open_alestub` | `open_alelab` | A default `analyze()` the author can run as is. |
+| `open_alemfirst` | `open_alelab` | A forced analysis-only step before every evaluation. |
+| `open_aleedit` | `open_alelab` | Find/replace edits on a measured program instead of a full rewrite. |
+| `open_alemca`, `open_alemcs` | `open_alelab` | Mechanism account for programs: system tests of author-named constant settings. |
+
+On program tasks the author rarely chooses to measure, with or without an immediate-feedback channel or instrumentation.
+
 Earlier arms in `ARMS` (`open`, `open_mech`, memory arms such as `open_mem`) come from the predecessor study of cross-search memory on combinatorial optimization; they are kept because the hook and view share code with them.

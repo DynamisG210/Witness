@@ -25,7 +25,7 @@ witness/      method and task adapters (one import namespace; modules import eac
   sr_*.py           LLM-SRBench boards: builder, sandboxed evaluator, worker, verifier binding
   ale_*.py          ALE-Bench boards: builder, evaluator, worker, binding, sealed private evaluation
   fcs_*.py          FrontierCS boards: builder, evaluator, binding, sealed blind
-baselines/    adapters for the external baselines (ShinkaEvolve, EvoX) on the same boards
+baselines/    adapters for the external baselines (ShinkaEvolve, EvoX, AgentDiscover) on the same boards
 analysis/     pre-registered problem selection
 configs/      pre-registered problem sets
 docs/         method, protocol and harness notes

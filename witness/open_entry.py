@@ -51,7 +51,10 @@ def main():
 
     def arm_of(loop):
         arm = loop.config.get('open_arm')
-        return arm if arm in lean.ARMS else None
+        return lean.BASE_ARM.get(arm, arm) if arm in lean.ARMS else None
+
+    def variant_of(loop):
+        return loop.config.get('open_arm')
 
     class OpenProjection:
         """Placed after Branching in the MRO: wraps the native scoped request and replaces it."""
@@ -115,7 +118,7 @@ def main():
                     config['analysis_notebook'] = [dict(n=k + 1, purpose=e.get('purpose'), output=(e.get('text') or e.get('error') or '')[:600])
                                                    for k, e in enumerate(self.__dict__.get('tool_log', []))]
                     config['analysis_output'] = self.run_analysis(config, with_fit=arm == 'open_labf',
-                                                                  with_history=arm == 'open_labh', with_probe=arm == 'open_labp',
+                                                                  with_history=arm == 'open_labh' or variant_of(self) == 'open_labnlh', with_probe=arm == 'open_labp',
                                                                   classification=arm == 'open_labml', ale=arm == 'open_alelab')
                 if arm == 'open_diagx':
                     config['extrapolation_check'] = self.extrapolation_check(config)
@@ -124,14 +127,66 @@ def main():
                     feedback=self.method_feedback or [], notes=self.open_notes, show=self.open_show,
                     decision_index=index, decisions_total=formal.TRIALS, evaluations_left=left,
                     last_parent=last_parent, last_problem=self.open_problem, minimize=self.config['minimize'])
-                outgoing = dict(wire, instructions=lean.instructions(arm, self.config['task_contract']),
+                variant = variant_of(self)
+                if variant in lean.Q_ARMS:
+                    q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
+                    view['budget'] = dict(evaluation=used, of=self.config['study_evaluation_limit'] - 1,
+                                          evaluations_left_including_this=left,
+                                          analysis_only_left_now=max(0, min(lean.Q_PER_EVALUATION - q['since_eval'], lean.Q_TOTAL_BY.get(variant, lean.Q_TOTAL) - q['total'])),
+                                          analysis_only_left_in_search=max(0, lean.Q_TOTAL_BY.get(variant, lean.Q_TOTAL) - q['total']))
+                if variant in lean.Q_ARMS and variant == 'open_alemfirst':
+                    view['budget']['phase'] = 'analysis' if self.q_state['since_eval'] == 0 else 'program'
+                if variant == 'open_aledelta' and self.observations:
+                    valid = [o for o in self.observations if o.get('eligible_for_frontier')]
+                    latest = self.observations[-1]
+                    if valid and latest.get('eligible_for_frontier'):
+                        key = (lambda o: o['fitness']) if self.config['minimize'] else (lambda o: -o['fitness'])
+                        best = min(valid, key=key)
+                        best = next(o for o in valid if o['fitness'] == best['fitness'])
+                        reference = best
+                        if best['program_id'] == latest['program_id']:
+                            earlier = [o for o in valid if o['observation_id'] != latest['observation_id']]
+                            reference = None
+                            if earlier:
+                                reference = min(earlier, key=key)
+                                reference = next(o for o in earlier if o['fitness'] == reference['fitness'])
+                        if reference is not None and reference['program_id'] != latest['program_id']:
+                            change = lean.case_change(config, latest, reference)
+                            if change is not None:
+                                view['case_change'] = dict(latest=aliases[latest['program_id']], against=aliases[reference['program_id']], **change)
+                if variant in ('open_alemca', 'open_alemcs'):
+                    account = self.ale_mechanism_account(config)
+                    if account and account['program_id'] in aliases.by_pid:
+                        view['mechanism_account'] = dict(
+                            program=aliases[account['program_id']], mean_score=account['mean_score'], mechanisms=account['mechanisms'],
+                            tests=[dict({k: v for k, v in t.items() if k != 'program_id'}, on=aliases[t['program_id']])
+                                   for t in account['tests'][-lean.ALEMCA_SHOWN:] if t['program_id'] in aliases.by_pid])
+                if variant in ('open_labmca', 'open_labmcaq'):
+                    account = self.mechanism_account(config)
+                    if account and account['program_id'] in aliases.by_pid:
+                        view['mechanism_account'] = dict(
+                            program=aliases[account['program_id']], nmse=account['nmse'], mechanisms=account['mechanisms'],
+                            tests=[dict(test=t['test'], on=aliases[t['program_id']], nmse_before=t['nmse_before'],
+                                        nmse_with=t['nmse_with'], method=t['method'], **({'error': t['error']} if t.get('error') else {}))
+                                   for t in account['tests'][-lean.MCA_SHOWN_TESTS:] if t['program_id'] in aliases.by_pid])
+                if variant == 'open_labx':
+                    check = self.extrapolation_check(config)
+                    best_id = check and check['program_id']
+                    if check and best_id in aliases.by_pid:
+                        view['extrapolation_check'] = dict(program=aliases[best_id], nmse=check['nmse'], by_input=check['by_input'])
+                if variant in ('open_aleinst', 'open_aleautoinst'):
+                    traces = self.program_traces(view, aliases)
+                    if traces:
+                        view['program_trace'] = traces
+                row_variant = dict(variant=variant, budget=view.get('budget'), trace_programs=sorted(view.get('program_trace') or {}))
+                outgoing = dict(wire, instructions=lean.instructions(variant, self.config['task_contract']),
                                 input=json.dumps(view, sort_keys=True, separators=(',', ':')))
                 self.open_context = dict(aliases=aliases, shown=shown, slot=index)
                 row = dict(slot=index, native_rule=slot['rule'], native_parent=slot['assigned_parent'],
                            native_payload=slot['logical_payload_sha256'], wire=digest(canonical(outgoing)),
                            shown=sorted(shown), evaluations_left=left, notes_before=len(self.open_notes),
                            hint=view.get('measured_line_hint'), observations_before=len(self.observations),
-                           aliases=dict(aliases.by_alias))
+                           aliases=dict(aliases.by_alias), **row_variant)
                 slot['logical_payload_sha256'] = row['wire']
                 self.open_audit.append(row)
                 self.save_open()
@@ -163,6 +218,10 @@ def main():
                     if not leaves:
                         raise ValueError('best program outputs unavailable')
                     cases = ale_analysis.cases_of(config['adapter_config']['data_path'], leaves[0], rows)
+                    if variant_of(self) in ('open_aleinst', 'open_aledelta', 'open_aleautoinst'):
+                        cases = self.inst_cases(config, best, leaves[0], rows)
+                    if variant_of(self) == 'open_alestub' and pending.strip().strip('"').lower() == 'default':
+                        pending = lean.DEFAULT_ANALYZE
                     result = ale_analysis.run(config['adapter_config'], folder, pending, cases)
                 except Exception as error:  # a failed analysis never stops the search
                     result = dict(text=None, error=type(error).__name__ + ': ' + str(error)[:300], cpu_seconds=0.0)
@@ -231,6 +290,56 @@ def main():
             self.tool_last = out
             return out
 
+        def leaf_of(self, observation):
+            leaves = sorted((self.output.parent / 'native-evaluations').glob('????-' + observation['source_sha256'][:12]))
+            return leaves[0] if leaves else None
+
+        def inst_cases(self, config, best, best_leaf, best_rows):
+            import ale_analysis
+            frozen = json.loads(Path(config['adapter_config']['data_path']).read_bytes())
+            out = []
+            programs = [('best', best, best_leaf, best_rows)]
+            latest = self.observations[-1]
+            if latest['program_id'] != best['program_id'] and latest.get('eligible_for_frontier'):
+                rows = (config.get('diag_predictions') or {}).get(latest['source_sha256']) or latest.get('raw_rows') or []
+                leaf = self.leaf_of(latest)
+                if leaf is not None and rows:
+                    programs.append(('latest', latest, leaf, rows))
+            for name, obs, leaf, rows in programs:
+                outputs = json.loads((Path(leaf) / 'OUTPUTS.json').read_bytes())
+                if not (len(frozen) == len(outputs) == len(rows)):
+                    raise ValueError(name + ' program outputs unavailable')
+                for k, (c, o, r) in enumerate(zip(frozen, outputs, rows)):
+                    out.append(dict(program=name, case=k, input=c['input'], output=o['output'], stderr=o['stderr'][-16000:],
+                                    trace=lean.parse_trace(o['stderr']), score=r['raw_score'], judge=r['judge'],
+                                    message=(o.get('message') or '')[-1000:], time=r['time']))
+            return out
+
+        def program_traces(self, view, aliases):
+            valid = [o for o in self.observations if o.get('eligible_for_frontier')]
+            if not valid:
+                return None
+            best = min(valid, key=lambda o: o['fitness'] if self.config['minimize'] else -o['fitness'])
+            best = next(o for o in valid if o['fitness'] == best['fitness'])
+            shown = [best] + ([self.observations[-1]] if self.observations[-1]['program_id'] != best['program_id'] else [])
+            out = {}
+            for obs in shown:
+                leaf = self.leaf_of(obs) if obs.get('eligible_for_frontier') else None
+                if leaf is None or not (Path(leaf) / 'OUTPUTS.json').exists():
+                    continue
+                outputs = json.loads((Path(leaf) / 'OUTPUTS.json').read_bytes())
+                summary = lean.trace_summary([lean.parse_trace(o.get('stderr')) for o in outputs])
+                truncated = sum('[stderr cut at 64 KB]' in (o.get('stderr') or '') for o in outputs)
+                if summary is not None:
+                    if truncated:
+                        summary['cases_with_stderr_cut'] = truncated
+                    out[aliases[obs['program_id']]] = summary
+            log = self.output / 'TRACES.json'
+            history = json.loads(log.read_bytes()) if log.exists() else []
+            history.append(dict(decision=len(self.open_audit) + 1, traces=out))
+            dump(log, history)
+            return out
+
         def extrapolation_check(self, config):
             """Refit the best program without each input's low / high tail and score the held-out tail (DEV only)."""
             import sr_evaluator
@@ -265,6 +374,73 @@ def main():
             history.append(dict(decision=len(self.open_audit) + 1, best=sid, cpu_seconds=round(spent, 3), **out))
             dump(log, history)
             cache[sid] = out
+            return out
+
+        def ale_mechanism_account(self, config):
+            """open_alemca: DEV judging of the best program with each mechanism switch off, and of author settings."""
+            import importlib.util
+            valid = [o for o in self.observations if o.get('eligible_for_frontier')]
+            if not valid:
+                return None
+            best = min(valid, key=lambda o: o['fitness'])
+            best = next(o for o in valid if o['fitness'] == best['fitness'])
+            sid, pid = best['source_sha256'], best['program_id']
+            spec = importlib.util.spec_from_file_location('alemca_evaluator', config['adapter_module'])
+            ev = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(ev)
+            cpp = ev.unwrap(self.programs[pid]['source'])
+            base_rows = lean.ale_rows(config, best)
+            cache = self.__dict__.setdefault('_alemca_cache', {})
+            ledger = self.__dict__.setdefault('alemca_tests', [])
+            root = self.output.parent / 'mechanism-account' / sid[:16]
+
+            def judge(program, folder):
+                done = sorted(folder.glob('*/RESULT.json'))
+                if done:
+                    return json.loads(done[0].read_bytes())
+                return ev.Adapter(dict(config['adapter_config']), folder).evaluate(ev.wrap(program))
+
+            def summary(result, key):
+                if result.get('evidence_kind') != 'FULL_PROGRAM' or result.get('fitness') is None:
+                    return dict(error=(result.get('error') or 'failed')[:300])
+                rows = result['raw_rows']
+                out = {key: lean.ale_mean(config, result['fitness'])}
+                if base_rows and len(base_rows) == len(rows):
+                    d = [r['cost'] - b['cost'] for r, b in zip(rows, base_rows)]
+                    out.update(better=sum(x < 0 for x in d), worse=sum(x > 0 for x in d), same=sum(x == 0 for x in d))
+                bad = sum(r['judge'] != 'ACCEPTED' for r in rows)
+                if bad:
+                    out['not_accepted'] = bad
+                return out
+
+            if sid not in cache:
+                rows = []
+                for name, _ in lean.mech_switches(cpp)[:lean.ALEMCA_MECHS]:
+                    entry = dict(mechanism=name)
+                    try:
+                        entry.update(summary(judge(lean.set_knobs(cpp, {name: 0}), root / f'without-{name}'), 'mean_score_without'))
+                    except Exception as error:  # a failed measurement never stops the search
+                        entry['error'] = type(error).__name__
+                    rows.append(entry)
+                cache[sid] = rows
+            pending, self.alemca_pending = getattr(self, 'alemca_pending', []), []
+            for n, setting in enumerate(pending):
+                entry = dict(test=setting, program_id=pid)
+                program = lean.set_knobs(cpp, setting)
+                if program is None:
+                    known = {k for k, _ in lean.cpp_knobs(cpp)}
+                    entry['error'] = 'not numeric constants of the best program: ' + ', '.join(sorted(set(setting) - known))
+                else:
+                    try:
+                        entry.update(summary(judge(program, root / f'test-{len(ledger)}-{n}'), 'mean_score_with'))
+                    except Exception as error:
+                        entry['error'] = type(error).__name__
+                ledger.append(entry)
+            out = dict(program_id=pid, mean_score=lean.ale_mean(config, best['fitness']), mechanisms=cache[sid], tests=list(ledger))
+            log = self.output / 'MECHANISM_ACCOUNT.json'
+            history = json.loads(log.read_bytes()) if log.exists() else []
+            history.append(dict(decision=len(self.open_audit) + 1, best=sid, pending=pending, **out))
+            dump(log, history)
             return out
 
         def mechanism_account(self, config):
@@ -373,6 +549,86 @@ def main():
                 row['lenient_json'] = True
             reply = copy.deepcopy(reply)
             row['reply_keys'] = sorted(reply) if isinstance(reply, dict) else None
+            variant = variant_of(self)
+            if variant in lean.Q_ARMS and isinstance(reply, dict) and reply.get('submit') is False:
+                q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
+                analysis = reply.get('analysis')
+                tests = reply.get('test') if variant == 'open_labmcaq' else None
+                tests = [t for t in tests if isinstance(t, str) and t.strip()] if isinstance(tests, list) else []
+                if not (isinstance(analysis, str) and analysis.strip()) and not tests:
+                    problem = ('A measurement-only reply needs "analysis" (the source of analyze) or "test" (candidate expressions).'
+                               if variant == 'open_labmcaq' else 'An analysis-only reply needs "analysis": the source of analyze.')
+                elif q['since_eval'] >= lean.Q_PER_EVALUATION or q['total'] >= lean.Q_TOTAL_BY.get(variant, lean.Q_TOTAL):
+                    problem = 'No analysis-only reply is left before this evaluation; submit a program.'
+                else:
+                    problem = None
+                if problem is not None:
+                    row.update(outcome='REPLY_REJECTED', code='ANALYSIS_ONLY', error=problem)
+                    self.open_problem = 'ANALYSIS_ONLY: ' + problem + ' Nothing was evaluated for that decision.'
+                    self.save_open()
+                    self._paid_admission_response = None
+                    return self.reject_paid_admission(response, FormatRejection('ANALYSIS_ONLY', '$', problem))
+                q['since_eval'] += 1
+                q['total'] += 1
+                self.tool_pending = analysis[:8000] if isinstance(analysis, str) and analysis.strip() else None
+                if variant == 'open_labmcaq' and tests:
+                    names = self.config['task_contract'].get('variables', '')
+                    columns = [c.strip().split(':')[0] for c in names.split(';')] if names else []
+                    self.mca_pending = lean.clean_tests(tests, columns)
+                self.tool_purpose = lean.clip(reply['purpose'].strip(), 160) if isinstance(reply.get('purpose'), str) else None
+                formal.TRIALS += 1  # no evaluation was used: the logical decision is refunded
+                row.update(outcome='ANALYSIS_ONLY', purpose=self.tool_purpose, analysis_requested=True,
+                           q_since_eval=q['since_eval'], q_total=q['total'], trials=formal.TRIALS)
+                if variant == 'open_labmcaq':
+                    row.update(analysis_requested=self.tool_pending is not None, tests=list(getattr(self, 'mca_pending', None) or []))
+                self.open_problem = None
+                decision.clear()
+                decision.update(action='FINALIZE', reason='analysis only', evidence_refs=[])
+                self.save_open()
+                return super().apply(decision)
+            if variant == 'open_aleedit' and isinstance(reply, dict) and not reply.get('source') and isinstance(reply.get('edits'), list):
+                valid = [o for o in self.observations if o.get('eligible_for_frontier')]
+                problem = None
+                if not valid:
+                    problem = 'No measured program to edit yet; send "source".'
+                else:
+                    key = (lambda o: o['fitness']) if self.config['minimize'] else (lambda o: -o['fitness'])
+                    best = min(valid, key=key)
+                    best = next(o for o in valid if o['fitness'] == best['fitness'])
+                    text = lean.shown_source(self.config, self.programs[best['program_id']]['source'])
+                    for k, edit in enumerate(reply['edits'][:40]):
+                        find = edit.get('find') if isinstance(edit, dict) else None
+                        if not isinstance(find, str) or not find or not isinstance(edit.get('replace'), str):
+                            problem = f'edit {k}: needs "find" and "replace" strings.'
+                            break
+                        if text.count(find) != 1:
+                            problem = f'edit {k}: "find" occurs {text.count(find)} times in the best program (needs exactly once).'
+                            break
+                        text = text.replace(find, edit['replace'])
+                    row['edits'] = len(reply['edits'])
+                if problem is not None:
+                    row.update(outcome='REPLY_REJECTED', code='EDITS', error=problem)
+                    self.open_problem = 'EDITS: ' + problem + ' Nothing was evaluated for that decision.'
+                    self.save_open()
+                    self._paid_admission_response = None
+                    return self.reject_paid_admission(response, FormatRejection('EDITS', '$', problem))
+                reply = dict(reply, source=text)
+            if variant == 'open_alemfirst':
+                q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
+                refused = q.setdefault('refused', 0)
+                if q['since_eval'] == 0 and refused < 2 and q['total'] < lean.Q_TOTAL_BY.get(variant, lean.Q_TOTAL):
+                    q['refused'] = refused + 1
+                    formal.TRIALS += 1
+                    problem = 'This step is an analysis step (budget.phase "analysis"): reply {"submit": false, "analysis": ...}.'
+                    row.update(outcome='REPLY_REJECTED', code='ANALYSIS_STEP', error=problem, trials=formal.TRIALS)
+                    self.open_problem = 'ANALYSIS_STEP: ' + problem + ' Nothing was evaluated; that decision was refunded.'
+                    self.save_open()
+                    self._paid_admission_response = None
+                    return self.reject_paid_admission(response, FormatRejection('ANALYSIS_STEP', '$', problem))
+            if variant in lean.Q_ARMS:
+                q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
+                q['since_eval'] = 0
+                q['refused'] = 0
             try:
                 translated, record = lean.translate(reply, arm=arm, aliases=context['aliases'], shown=context['shown'],
                                                     programs=self.programs, root=self.config['initial_source_sha256'],
@@ -390,6 +646,15 @@ def main():
                     notes = (self.open_notes + [dict(decision=context['slot'], mechanism=record['mechanism'],
                                                      prediction=record['prediction'], lesson=record['lesson'])])[-12:]
                     changed = ['ledger']
+                if variant_of(self) in ('open_alemca', 'open_alemcs'):
+                    self.alemca_pending = lean.clean_ale_tests(reply.get('test') if isinstance(reply, dict) else None,
+                                                               switches_only=variant_of(self) == 'open_alemcs')
+                    record['tests'] = list(self.alemca_pending)
+                if variant_of(self) in ('open_labmca', 'open_labmcaq'):
+                    names = self.config['task_contract'].get('variables', '')
+                    columns = [c.strip().split(':')[0] for c in names.split(';')] if names else []
+                    self.mca_pending = lean.clean_tests(reply.get('test') if isinstance(reply, dict) else None, columns)
+                    record['tests'] = list(self.mca_pending)
                 if arm == 'open_mca':
                     names = self.config['task_contract'].get('variables', '')
                     columns = [c.strip().split(':')[0] for c in names.split(';')] if names else []
@@ -481,7 +746,18 @@ def main():
             if transport is None:
                 proxy = 'http://127.0.0.1:' + os.environ['CO_FORK_PROXY']
                 transport = httpx.HTTPTransport(retries=0, proxy=proxy)
-            return common_provider.CommonProvider(provider_config, transport=transport)
+            return Rejected(provider_config, transport=transport)
+
+        class Rejected(common_provider.CommonProvider):
+            def __call__(self, credentials, operation, payload):
+                import time
+                for attempt in range(4):
+                    result = super().__call__(credentials, operation, payload)
+                    error = ((result.get('body') or {}).get('error') or {}) if isinstance(result.get('body'), dict) else {}
+                    if result.get('status') != 400 or error.get('code') != 'request_rejected' or attempt == 3:
+                        return result
+                    time.sleep(4 * (attempt + 1))
+                    payload = dict(payload, instructions=payload['instructions'] + '\n')
 
         common_provider.reported_identity = exact_identity
         common_provider.factory = factory

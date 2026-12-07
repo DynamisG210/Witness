@@ -8,7 +8,12 @@ import json
 from pathlib import Path
 import re
 
-ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag')
+ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag', 'open_labq', 'open_aleq', 'open_aleinst', 'open_labx', 'open_labnlh', 'open_aledelta', 'open_alestub', 'open_alemfirst', 'open_labmca', 'open_labparam', 'open_labnlhq', 'open_labmcaq', 'open_aleedit', 'open_aleautoinst', 'open_alemca', 'open_alemcs')
+BASE_ARM = {'open_labmcaq': 'open_labnl', 'open_labparam': 'open_labnl', 'open_labnlhq': 'open_labnl', 'open_labmca': 'open_labnl', 'open_labx': 'open_labnl', 'open_labnlh': 'open_labnl', 'open_aledelta': 'open_alelab', 'open_alestub': 'open_alelab', 'open_alemfirst': 'open_alelab', 'open_labq': 'open_labnl', 'open_aleq': 'open_alelab', 'open_aleinst': 'open_alelab', 'open_alemcs': 'open_alelab', 'open_alemca': 'open_alelab', 'open_aleautoinst': 'open_alelab', 'open_aleedit': 'open_alelab'}
+Q_ARMS = ('open_labq', 'open_aleq', 'open_alemfirst', 'open_labnlhq', 'open_labmcaq')
+Q_PER_EVALUATION = 2
+Q_TOTAL = 12
+Q_TOTAL_BY = {'open_alemfirst': 24}
 MEMORY_ARMS = ('open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_hmem', 'open_dmem')
 BEST_ARMS = ('open_best', 'open_lite', 'open_lite2')
 LITE_ARMS = ('open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3')
@@ -936,7 +941,284 @@ def naive_view(config, observations, programs, aliases, obs_by_pid, best, decisi
     return view, aliases, set(view['sources'])
 
 
+QUICK = '''
+An analysis can also be run on its own, before you commit an evaluation: reply
+{"submit": false, "analysis": "<source of analyze>", "purpose": "<optional one line>"} with no source.
+The system runs it at once and asks you again in the same step, with its output as analysis_output;
+no evaluation is used. At most 2 analysis-only replies are allowed before each evaluation and 12 in the
+whole search (budget.analysis_only_left_now and budget.analysis_only_left_in_search show what remains).
+A reply with a source is evaluated as usual and may still carry an analysis, run before your next decision.
+'''
+QUICK_MCA = '''
+Measurements can also be run on their own, before you commit an evaluation: reply
+{"submit": false, "analysis": "<optional source of analyze>", "test": ["<optional expression>", ...],
+"purpose": "<optional one line>"} with no source and at least one of analysis or test. The system runs them
+at once and asks you again in the same step, with analysis_output and mechanism_account.tests updated; no
+evaluation is used. At most 2 measurement-only replies are allowed before each evaluation and 12 in the whole
+search (budget.analysis_only_left_now and budget.analysis_only_left_in_search show what remains). A reply with
+a source is evaluated as usual and may still carry an analysis and tests, run before your next decision.
+'''
+INSTRUMENT = '''
+You may instrument your program: write lines of the form "W key=value key2=value2" to standard error
+(std::cerr) to record internal quantities you want to see (for example iterations completed, the final
+temperature, the score reached by each phase, the time each phase used). The system parses these lines
+on every DEV case: program_trace shows, for the best and the latest program, each key's last value per
+case and how many times it was written. Keep standard error under 64 KB per case (anything beyond is
+cut); writing costs run time, so record summaries rather than every iteration.
+'''
+ALETOOL_INST = '''
+You may also include "analysis": the source of a Python function analyze(cases) using NumPy and the
+Python standard library only. Before your next decision the system runs it in the sandbox on the DEV
+cases of the current best program and, when different, of the latest program: cases is a list with one
+dict per program and DEV case holding "program" ("best" or "latest"), "case" (the case index), "input"
+(the full test-case file, including anything an interactive judge keeps hidden), "output" (what the
+program wrote), "stderr" (up to its last 16000 characters), "trace" (key -> [last value, count] from its
+W lines), "score", "judge", "message" and "time". What it prints and what it returns (as text) appear in
+the next state as analysis_output (the first 1500 characters). It costs no evaluation (at most 40 CPU
+seconds). Use it to measure whatever would help you improve the program.
+'''
+
+
+ALETOOL_BOTH = ALETOOL_INST.replace('"stderr" (up to its last 16000 characters), "trace" (key -> [last value, count] from its\nW lines), ', '"stderr", ')
+CASE_CHANGE = '''
+The state also has case_change: for the latest program, the change of each DEV case against the best
+program (or, when the latest program is the new best, against the previous best): [case, score
+change, judge result of the latest when not accepted], with how many cases got better, worse or
+stayed the same. Measurements only.
+'''
+DEFAULT_ANALYZE = '''import numpy as np
+
+
+def analyze(cases):
+    s = np.array([c["score"] for c in cases], float)
+    t = np.array([c["time"] for c in cases], float)
+    out = ["n=%d score mean=%.1f min=%.0f max=%.0f; time mean=%.2f max=%.2f" % (len(s), s.mean(), s.min(), s.max(), t.mean(), t.max())]
+    bad = [(i, c["judge"]) for i, c in enumerate(cases) if c["judge"] != "ACCEPTED"]
+    if bad:
+        out.append("not accepted: %s" % bad[:10])
+    order = np.argsort(s)
+    first = lambda c: c["input"].split("\\n", 1)[0][:40]
+    out.append("worst (case, first line, score, time): %s" % [(int(i), first(cases[i]), int(s[i]), round(float(t[i]), 2)) for i in order[:6]])
+    out.append("best (case, first line, score): %s" % [(int(i), first(cases[i]), int(s[i])) for i in order[-3:]])
+    out.append("output lines per case: %s" % [c["output"].count("\\n") for c in cases][:32])
+    return "\\n".join(out)
+'''
+STUB = '''
+A default analysis is ready: reply "analysis": "default" to run it as is, or send your own version of
+it (or any other analyze). Its source:
+''' + DEFAULT_ANALYZE
+MFIRST = '''
+Every evaluation is preceded by one analysis step: when budget.phase is "analysis", reply
+{"submit": false, "analysis": "<source of analyze>", "purpose": "<one line>"} with no source; the system runs it at
+once and asks you again in the same step with its output as analysis_output. When budget.phase is "program",
+submit your program as usual (one more analysis-only reply is allowed before it). No evaluation is used by
+analysis steps.
+'''
+
+
+EDITS = '''
+Instead of "source" you may send "edits": an ordered list of {"find": text that occurs exactly once in
+the current best program's C++ source as shown in sources, "replace": its replacement}. The system
+applies them in order to the best program and measures the result like any other program. Edits let
+a program grow over the search without rewriting it; a complete "source" is still allowed at any time.
+'''
+
+
+AUTOINST = '''
+Your program reports what it did through standard error: lines of the form "W key=value key2=value2"
+(the system keeps the last 8000 characters of standard error per DEV case, so write summaries, at the
+end of the run). Every program should keep a trace block like this one (adapt or extend the keys; drop
+it only for a good reason):
+
+  // trace: summary lines for program_trace
+  static void trace_summary(long long iters, long long accepted, long long init_score, long long final_score,
+                            double ms_init, double ms_total, int restarts) {
+      std::cerr << "W iters=" << iters << " accepted=" << accepted << " restarts=" << restarts
+                << " init=" << init_score << " final=" << final_score
+                << " ms_init=" << ms_init << " ms_total=" << ms_total << "\\n";
+  }
+
+and call it once before exiting, with the main loop's iteration and acceptance counts, the score of
+the initial and of the final solution as your program computes them, and the time used. The system
+parses these lines on every DEV case: program_trace shows, for the best and the latest program, each
+key's last value per case and how many times it was written.
+'''
+
+ALEMCA = """
+The system keeps a measured account of the mechanisms in your program. A mechanism is a part of the
+program behind a switch: declare it near the top as "#define MECH_<NAME> 1" (or "constexpr int MECH_<NAME> = 1;")
+and guard that part with it, e.g. "if (MECH_<NAME>) { ... }". For the best program the system rebuilds it
+with each switch set to 0 in turn (the first 4 declared) and judges it on the DEV cases:
+mechanism_account.mechanisms gives mean_score_without (the program's own is mechanism_account.mean_score)
+and on how many cases the score got better, worse or stayed the same without it (about the same: the part
+carries no weight; much worse: the score depends on it).
+You may also name up to 2 settings in "test": objects that map numeric constants of the best program
+(#define, constexpr or const) to new values, for example {"MECH_KICK": 0, "TEMP0": 2.5}. Before your next
+decision the system rebuilds the best program with those values and judges it on the DEV cases;
+mechanism_account.tests reports mean_score_with and the per-case change. Switch-offs and tests cost you no
+evaluation. These are measurements, not instructions: the program you write is yours.
+"""
+ALEMCS = ALEMCA.replace("""You may also name up to 2 settings in "test": objects that map numeric constants of the best program
+(#define, constexpr or const) to new values, for example {"MECH_KICK": 0, "TEMP0": 2.5}. Before your next
+decision the system rebuilds the best program with those values and judges it on the DEV cases;""", """You may also name up to 2 settings in "test": objects that set mechanism switches of the best program to
+0 or 1, alone or together, for example {"MECH_KICK": 0, "MECH_SWEEP": 0}. Before your next decision the
+system rebuilds the best program with those switches and judges it on the DEV cases;""")
+assert ALEMCS != ALEMCA
+ALEMCA_MECHS = 4
+ALEMCA_TESTS = 2
+ALEMCA_SHOWN = 6
+KNOB = re.compile(
+    r'(?:^|(?<=[;{}]))([ \t]*(?:#[ \t]*define[ \t]+([A-Za-z_]\w*)[ \t]+'
+    r'|(?:static[ \t]+)?(?:inline[ \t]+)?(?:constexpr|const)[ \t]+(?:unsigned[ \t]+|signed[ \t]+)?'
+    r'(?:long long|long double|int|long|short|double|float|bool|size_t|int64_t|int32_t|uint64_t|uint32_t|ll|ull|ld)'
+    r'[ \t]+([A-Za-z_]\w*)[ \t]*=[ \t]*))'
+    r'(-?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?(?:[uUlLfF]{0,3})|true|false)(?=[ \t]*(?:[;,]|//|/\*|$))', re.M)
+
+
+def cpp_knobs(cpp):
+    """Numeric constants of a C++ program: [(name, value text)] in order, first definition of each name."""
+    seen, out = set(), []
+    for m in KNOB.finditer(cpp):
+        name = m.group(2) or m.group(3)
+        if name not in seen:
+            seen.add(name)
+            out.append((name, m.group(4)))
+    return out
+
+
+def mech_switches(cpp):
+    return [(n, v) for n, v in cpp_knobs(cpp) if n.startswith('MECH_') and v.rstrip('uUlLfF') not in ('0', '0.0', 'false')]
+
+
+def set_knobs(cpp, values):
+    """The program with the named numeric constants set to new values; None if a name is not one of them."""
+    known = dict(cpp_knobs(cpp))
+    if not values or not set(values) <= set(known):
+        return None
+
+    def text(name, v):
+        if known[name] in ('true', 'false'):
+            return 'true' if v else 'false'
+        v = float(v)
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+
+    def sub(m):
+        name = m.group(2) or m.group(3)
+        return m.group(1) + text(name, values[name]) if name in values else m.group(0)
+    return KNOB.sub(sub, cpp)
+
+
+def clean_ale_tests(value, switches_only=False):
+    """Author settings from a reply: up to ALEMCA_TESTS objects of up to 8 identifier -> finite number."""
+    import math
+    out = []
+    if not isinstance(value, list):
+        return out
+    for item in value[:ALEMCA_TESTS]:
+        if (isinstance(item, dict) and 0 < len(item) <= 8
+                and all(isinstance(k, str) and re.fullmatch(r'[A-Za-z_]\w*', k) and isinstance(v, (int, float))
+                        and math.isfinite(float(v)) for k, v in item.items())
+                and (not switches_only or all(k.startswith('MECH_') and float(v) in (0.0, 1.0) for k, v in item.items()))):
+            out.append({k: (int(v) if isinstance(v, bool) else v) for k, v in item.items()})
+    return out
+
+
+def variant_instructions(arm, contract):
+    base = BASE_ARM[arm]
+    text = instructions(base, contract)
+    head, tail = text.split('\nTask interface: ', 1)
+    if arm in Q_ARMS:
+        head = head.replace(NOTEBOOK_RETURN, QUICK + '\n' + NOTEBOOK_RETURN
+                            + 'or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}\n')
+    if arm == 'open_aleinst':
+        assert ALETOOL in head
+        head = head.replace(ALETOOL, INSTRUMENT + ALETOOL_INST)
+    if arm in ('open_alemca', 'open_alemcs'):
+        assert ALETOOL in head and NOTEBOOK_RETURN in head
+        head = head.replace(ALETOOL, ALETOOL + (ALEMCS if arm == 'open_alemcs' else ALEMCA)).replace(NOTEBOOK_RETURN, NOTEBOOK_RETURN.replace(
+            '"purpose":"<optional one line>"}', '"purpose":"<optional one line>","test":[{"<NAME>": <number>, ...}, ...]}'))
+    if arm == 'open_aleautoinst':
+        assert ALETOOL in head
+        head = head.replace(ALETOOL, AUTOINST + ALETOOL_INST.replace('(up to its last 16000 characters)', '(its last 8000 characters)'))
+    if arm == 'open_aledelta':
+        assert ALETOOL in head and ALETOOL_BOTH != ALETOOL_INST
+        head = head.replace(ALETOOL, CASE_CHANGE + ALETOOL_BOTH)
+    if arm == 'open_alestub':
+        assert ALETOOL in head
+        head = head.replace(ALETOOL, ALETOOL + STUB)
+    if arm == 'open_alemfirst':
+        head = head.replace(QUICK, MFIRST)
+    if arm in ('open_labmca', 'open_labmcaq'):
+        body = MCA.rsplit('\nReturn one JSON object only', 1)[0] + '\n'
+        assert DIAG in head and NOTEBOOK_RETURN in head
+        head = head.replace(DIAG, DIAG + body).replace(
+            NOTEBOOK_RETURN, NOTEBOOK_RETURN.replace('"purpose":"<optional one line>"}', '"purpose":"<optional one line>","test":["<optional expression>", ...]}'))
+    if arm == 'open_labmcaq':
+        assert head.count(QUICK) == 1 and head.count('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}') == 1
+        head = head.replace(QUICK, QUICK_MCA).replace('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}', 'or, for a measurement-only reply: {"submit":false,"analysis":"<optional source of analyze>","test":["<optional expression>", ...],"purpose":"<optional one line>"}')
+    if arm == 'open_aleedit':
+        assert NOTEBOOK_RETURN in head
+        head = head.replace(NOTEBOOK_RETURN, EDITS + '\n' + NOTEBOOK_RETURN.replace(
+            '{"source":"<complete program>"', '{"source":"<complete program>" (or "edits":[{"find":"...","replace":"..."}, ...])'))
+    if arm == 'open_labx':
+        assert DIAG in head
+        head = head.replace(DIAG, DIAG + DIAGX)
+    if arm == 'open_labnlh':
+        assert TOOL in head
+        head = head.replace(TOOL, TOOLH)
+    return head + '\nTask interface: ' + tail
+
+
+def case_change(config, latest, reference):
+    """Per-case score and judge change of the latest program against a reference program on DEV."""
+    a, b = ale_rows(config, latest), ale_rows(config, reference)
+    if not a or not b or len(a) != len(b):
+        return None
+    rows, up, down = [], 0, 0
+    for k, (x, y) in enumerate(zip(a, b)):
+        diff = x['raw_score'] - y['raw_score']
+        up, down = up + (diff > 0), down + (diff < 0)
+        rows.append([k, diff] + ([x['judge']] if x['judge'] != 'ACCEPTED' else []))
+    return dict(better=up, worse=down, same=len(rows) - up - down, cases=rows)
+
+
+def parse_trace(stderr, keys=12, chars=24):
+    """W key=value lines of one case's standard error -> {key: [last value, count]} (first `keys` keys)."""
+    trace = {}
+    for line in (stderr or '').splitlines():
+        if not line.startswith('W '):
+            continue
+        for token in line[2:].split():
+            if '=' not in token:
+                continue
+            k, v = token.split('=', 1)
+            k = k[:32]
+            if k not in trace:
+                if len(trace) >= keys:
+                    continue
+                trace[k] = [None, 0]
+            trace[k][0] = v[:chars]
+            trace[k][1] += 1
+    return trace
+
+
+def trace_summary(traces):
+    """Per-case traces of one program -> compact table: keys, per case [index, last values...], mean counts."""
+    keys = []
+    for t in traces:
+        for k in t:
+            if k not in keys and len(keys) < 12:
+                keys.append(k)
+    if not keys:
+        return None
+    rows = [[i] + [(t.get(k) or [None])[0] for k in keys] for i, t in enumerate(traces)]
+    counts = {k: round(sum((t.get(k) or [None, 0])[1] for t in traces) / len(traces), 1) for k in keys}
+    return dict(keys=keys, cases=rows, mean_writes_per_case=counts)
+
+
 def instructions(arm, contract):
+    if arm in BASE_ARM:
+        return variant_instructions(arm, contract)
     if arm == 'open_llmsr':
         return LLMSR + '\nTask interface: ' + contract['interface'] + '\nObjective: ' + contract['objective'] + '\n'
     if arm == 'open_labp':
