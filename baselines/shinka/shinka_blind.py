@@ -4,10 +4,12 @@ sr:  refit the delivered equation on the board's sealed TEST panel with the stud
      (same sandbox, same deterministic BFGS) -> in-domain and out-of-domain NMSE.
 ale: the toolkit's private evaluation of the delivered C++ program (ale_blind.session_for) -> rank, performance.
 
-usage: shinka_blind.py sr|ale RUN_DIR [RUN_DIR ...]   (each RUN_DIR holds SUMMARY.json from run_shinka.py)
+usage: shinka_blind.py sr|ale RUN_DIR [RUN_DIR ...]   (each RUN_DIR holds SUMMARY.json from a baseline run;
+       ../common/blind.py picks sr or ale from the card)
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -23,7 +25,7 @@ def blind_sr(run):
     meta = json.loads((board / 'PAIR.json').read_text())
     cfg = dict(card['adapter_config'])
     cfg.update(meta['test'])
-    cfg['cpus'] = [26]
+    cfg['cpus'] = [int(c) for c in os.environ.get('WITNESS_BLIND_CPUS', '0').split(',')]  # cores leased to the blind refit
     cfg['context_id'] = h(canonical([board.name, 'blind', cfg['input_sha256']]))
     source = Path(summary['best_program']).read_text()
     out = run / 'blind'

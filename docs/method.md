@@ -33,7 +33,7 @@ The system runs it in a one-core sandbox (bubblewrap, a fresh cgroup, no network
 
 ### Accumulate: lab notebook
 
-An analysis may carry a one-line `purpose`. The system keeps every purpose with the first 300 characters of its output and shows the last four entries as `analysis_notebook`. A fuller notebook (600 characters × 6 entries, arm `open_labn`) gave the same quality at about 17% more tokens.
+An analysis may carry a one-line `purpose`. The system keeps every purpose with the first 300 characters of its output and shows the last four entries as `analysis_notebook`. Arm `open_labn` keeps a fuller notebook (600 characters × 6 entries).
 
 ## Arms
 
@@ -46,30 +46,32 @@ An analysis may carry a one-line `purpose`. The system keeps every purpose with 
 | `open_labd` | See + Ask | |
 | `open_labnl` | See + Ask + Accumulate | **Locked Witness, equations.** |
 | `open_alediag` | See | Per-case diagnostics, program tasks. |
-| `open_alelab` | See + Ask + Accumulate | **Locked Witness, program tasks.** |
+| `open_alelab` | See + Ask + Accumulate | Base for program-task variants. |
+| `open_alefirst2` | See + Ask + Accumulate | |
+| `open_alefirst2e` | See + Ask + Accumulate | **Locked Witness, program tasks.** |
 
-## Neighbouring variants that did not help
+## Neighbouring variants
 
-| Dimension | Variants | Outcome |
-| --- | --- | --- |
-| Author process | ledger, probe, mechanism space, deep batches, opening portfolio, mechanism notes, process arms | none beat the plain loop |
-| Thicker system evidence | leave-one-term-out credit (`open_mca`), extrapolation checks (`open_diagx`), residual shape fits (`open_diags`), data identifiability (`open_diagi`) | none beat See alone |
-| Sandbox contents | full search history (`open_labh`) | tie |
-| Sandbox tools | evaluator fit (`open_labf`), fitted-model predict (`open_labp`) | worse |
-| Wording | neutral instructions (`open_labw`) | tie |
-| Cost | compact diagnostics and instructions (`open_labc`) | fewer tokens, lower quality |
-| Second domain | gas-sensor drift classification (`open_labml`) | excluded: DEV does not track deployment there |
+| Dimension | Variants |
+| --- | --- |
+| Author process | ledger, probe, mechanism space, deep batches, opening portfolio, mechanism notes, process arms |
+| Thicker system evidence | leave-one-term-out credit (`open_mca`), extrapolation checks (`open_diagx`), residual shape fits (`open_diags`), data identifiability (`open_diagi`) |
+| Sandbox contents | full search history (`open_labh`) |
+| Sandbox tools | evaluator fit (`open_labf`), fitted-model predict (`open_labp`) |
+| Wording | neutral instructions (`open_labw`) |
+| Cost | compact diagnostics and instructions (`open_labc`) |
+| Second domain | gas-sensor drift classification (`open_labml`) |
 
 ## Later variants on top of the locked arms
 
-A second round tried to push the locked arms further. Each variant keeps its base arm's code paths (`lean.BASE_ARM`) and adds one change. None passed the pre-set paired gate against its base, so both locked arms are unchanged.
+A second round of variants builds on the base arms. Each variant keeps its base arm's code paths (`lean.BASE_ARM`) and adds one change.
 
 | Variant | Base | Change |
 | --- | --- | --- |
-| `open_labq` | `open_labnl` | Analysis-only replies (`{"submit": false, "analysis": ...}`) run at once without using an evaluation; capped per evaluation and per search (a lower cap was also tried). Large gains on some boards, losses on others, about twice the tokens. |
+| `open_labq` | `open_labnl` | Analysis-only replies (`{"submit": false, "analysis": ...}`) run at once without using an evaluation; capped per evaluation and per search (a lower cap was also tried). |
 | `open_labx` | `open_labnl` | System extrapolation check: refit the best program without each input's tails. |
 | `open_labnlh`, `open_labnlhq` | `open_labnl` | `analyze` also receives the fitted predictions of every measured program (and analysis-only replies). |
-| `open_labmca`, `open_labmcaq` | `open_labnl` | System mechanism account: leave-one-term-out refits of the best program and author-named candidate tests. More tokens, no gain. |
+| `open_labmca`, `open_labmcaq` | `open_labnl` | System mechanism account: leave-one-term-out refits of the best program and author-named candidate tests. |
 | `open_labparam` | `open_labnl` | Same view as `open_labnl`; label for an evaluator-setting run. |
 | `open_aleq` | `open_alelab` | Analysis-only replies. |
 | `open_aleinst`, `open_aleautoinst` | `open_alelab` | Program instrumentation: the program writes `W key=value` summary lines to standard error, shown per case as a trace (invited, or with a trace block in every program). |
@@ -78,7 +80,8 @@ A second round tried to push the locked arms further. Each variant keeps its bas
 | `open_alemfirst` | `open_alelab` | A forced analysis-only step before every evaluation. |
 | `open_aleedit` | `open_alelab` | Find/replace edits on a measured program instead of a full rewrite. |
 | `open_alemca`, `open_alemcs` | `open_alelab` | Mechanism account for programs: system tests of author-named constant settings. |
-
-On program tasks the author rarely chooses to measure, with or without an immediate-feedback channel or instrumentation.
+| `open_alefirst` | `open_alelab` | The instructions ask for a complete, competitive first program, with the same first-program precheck and refund as `open_alefirst2`. |
+| `open_alefirst2` | `open_alelab` | A separate first step: an EvoX-style prompt asks for a complete, competitive first program (free text, the program in a C++ code block; the last such block is taken). Before its first evaluation the program is compiled and run on the first 4 DEV cases; if it fails, the compiler or judge messages come back without scores and that decision is refunded, once per search. Later steps use the base arm's view and reply format. |
+| `open_alefirst2e` | `open_alelab` | `open_alefirst2` plus find/replace edits on the best measured program instead of a full rewrite. |
 
 Earlier arms in `ARMS` (`open`, `open_mech`, memory arms such as `open_mem`) come from the predecessor study of cross-search memory on combinatorial optimization; they are kept because the hook and view share code with them.

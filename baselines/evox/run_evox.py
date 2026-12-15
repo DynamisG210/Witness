@@ -1,11 +1,17 @@
 """EvoX (SkyDiscover; COLM 2026) as an external baseline on one study board (run with its venv).
 
-Same author model and budget as the study: gpt-6.2-sol at reasoning effort low for every LLM role
-(solution generation and EvoX's search-strategy evolution), the root plus 12 iterations, the board's
-frozen DEV objective (the same evaluators as the ShinkaEvolve baseline, baselines/shinka/evaluate_*.py,
-called in-process here) and the study's blind. Delivery is EvoX's best DEV program.
+sr | ale: the baseline runs. They go through the shared SkyDiscover runner, ../common/sky_job.py, with
+search=evox: the same root, task text and DEV evaluator as Witness, gpt-6.2-sol at reasoning effort low for
+every LLM role (forced by the metering gate, ../common/llm_gate.py), the root plus 12 evaluated candidates
+with a hard cap, and delivery of the earliest best correct DEV candidate.
 
-usage: run_evox.py sr|ale CARD OUT [ITERATIONS]
+alem | alem3 | fcs: the combination runs (EvoX with Witness's per-case diagnostics, or with all three layers,
+added to its evaluator feedback) and FrontierCS boards, with the evaluators in this directory and
+../shinka/evaluate_*.py called in-process. Point OPENAI_BASE_URL at the gate (or another endpoint that
+serves gpt-6.2-sol at effort low).
+
+usage: run_evox.py sr|ale CARD OUT GATE_PORT
+       run_evox.py alem|alem3|fcs CARD OUT [ITERATIONS]
 """
 import json
 import os
@@ -18,13 +24,11 @@ from skydiscover import run_discovery
 
 HERE = Path(__file__).resolve().parent
 SHINKA = HERE.parent / 'shinka'
-sys.path.insert(0, str(SHINKA))
-from task_text import initial_program, task_message  # noqa: E402  same root and task text as the Shinka baseline
+sys.path.insert(0, str(HERE.parent / 'common'))
+from task_text import ALE_PREAMBLE, initial_program, task_message  # noqa: E402  same root and task text for every baseline
 
 MODEL = 'gpt-6.2-sol'
 EFFORT = 'low'
-ALE_PREAMBLE = ('You are a world-class algorithm engineer, and you are very good at programming. Now, you are participating '
-                'in a programming contest. You are asked to solve a heuristic problem, known as an NP-hard problem.\n\n')
 
 EVALUATOR = '''import json, subprocess, sys, tempfile
 from pathlib import Path
@@ -127,4 +131,6 @@ def main(kind, card_path, out, iterations=12):
 
 
 if __name__ == '__main__':
+    if sys.argv[1] in ('sr', 'ale'):
+        sys.exit(subprocess.call([sys.executable, '-B', str(HERE.parent / 'common' / 'sky_job.py'), 'evox', *sys.argv[2:5]]))
     main(sys.argv[1], sys.argv[2], sys.argv[3], *(int(x) for x in sys.argv[4:5]))

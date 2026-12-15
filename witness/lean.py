@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 import re
 
-ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag', 'open_labq', 'open_aleq', 'open_aleinst', 'open_labx', 'open_labnlh', 'open_aledelta', 'open_alestub', 'open_alemfirst', 'open_labmca', 'open_labparam', 'open_labnlhq', 'open_labmcaq', 'open_aleedit', 'open_aleautoinst', 'open_alemca', 'open_alemcs')
-BASE_ARM = {'open_labmcaq': 'open_labnl', 'open_labparam': 'open_labnl', 'open_labnlhq': 'open_labnl', 'open_labmca': 'open_labnl', 'open_labx': 'open_labnl', 'open_labnlh': 'open_labnl', 'open_aledelta': 'open_alelab', 'open_alestub': 'open_alelab', 'open_alemfirst': 'open_alelab', 'open_labq': 'open_labnl', 'open_aleq': 'open_alelab', 'open_aleinst': 'open_alelab', 'open_alemcs': 'open_alelab', 'open_alemca': 'open_alelab', 'open_aleautoinst': 'open_alelab', 'open_aleedit': 'open_alelab'}
+ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag', 'open_labq', 'open_aleq', 'open_aleinst', 'open_labx', 'open_labnlh', 'open_aledelta', 'open_alestub', 'open_alemfirst', 'open_labmca', 'open_labparam', 'open_labnlhq', 'open_labmcaq', 'open_aleedit', 'open_aleautoinst', 'open_alemca', 'open_alemcs', 'open_alefirst', 'open_alefirst2', 'open_alefirst2e')
+BASE_ARM = {'open_alefirst2e': 'open_alelab', 'open_alefirst2': 'open_alelab', 'open_alefirst': 'open_alelab', 'open_labmcaq': 'open_labnl', 'open_labparam': 'open_labnl', 'open_labnlhq': 'open_labnl', 'open_labmca': 'open_labnl', 'open_labx': 'open_labnl', 'open_labnlh': 'open_labnl', 'open_aledelta': 'open_alelab', 'open_alestub': 'open_alelab', 'open_alemfirst': 'open_alelab', 'open_labq': 'open_labnl', 'open_aleq': 'open_alelab', 'open_aleinst': 'open_alelab', 'open_alemcs': 'open_alelab', 'open_alemca': 'open_alelab', 'open_aleautoinst': 'open_alelab', 'open_aleedit': 'open_alelab'}
 Q_ARMS = ('open_labq', 'open_aleq', 'open_alemfirst', 'open_labnlhq', 'open_labmcaq')
 Q_PER_EVALUATION = 2
 Q_TOTAL = 12
@@ -1123,6 +1123,54 @@ def clean_ale_tests(value, switches_only=False):
     return out
 
 
+ALEFIRST = '''
+This is a heuristic optimisation contest: the problems are typically NP-hard and solution quality is what
+scores. Write every program as a strong contest submission. In particular the first program you build from
+P0 should already be a complete, competitive solution, not a minimal baseline: a valid constructive solution
+first, then an improvement phase that fits the problem (for example local search, simulated annealing or beam
+search) with fast incremental evaluation of each change, that keeps the best valid answer and uses most of the
+safe time budget. Later decisions then refine a strong program instead of rebuilding a weak one. Before your
+first program is evaluated the system compiles it and runs it on the first 4 DEV cases; if it does not
+compile, crashes, exceeds the time limit or is not accepted by the judge, it comes back to you with the
+compiler or judge messages (no scores) and that decision is refunded, once per search.
+'''
+PRECHECK_CASES = 4
+
+
+FIRST2 = """You are a world-class algorithm engineer, and you are very good at programming. You are participating
+in a heuristic programming contest: the problem (in the state, under "task") is typically NP-hard, and what scores
+is the quality of the answer your program finds within the time limit.
+
+The state is JSON: the task, the starting program P0 (a placeholder) with its measurements on the DEV cases, and the
+budget of the search. This step writes the first real program of the search. Make it a strong, complete contest
+submission, not a minimal baseline: analyse the problem and its scoring, then design the approach - typically a good
+constructive solution followed by an improvement phase that fits the problem (for example local search, simulated
+annealing or beam search) with fast incremental evaluation of each change - keep the best valid answer, and use most
+of the time limit while leaving a safety margin (the program measures its own elapsed time). Be thoughtful: explain
+your reasoning thoroughly before the code. Later decisions will refine this program, so build it to be improved.
+
+Before it is evaluated the system compiles it and runs it on the first 4 DEV cases; if it does not compile, crashes,
+exceeds the time limit or is not accepted by the judge, it comes back to you (as your_refused_first_program, with the
+compiler or judge messages, no scores) and that decision is refunded, once per search.
+
+Reply format for this step only: your explanation, then the complete C++ program in one ```cpp code block (the last
+```cpp block of the reply is taken). No JSON is needed for this reply; the following steps use the search's own JSON
+reply format.
+"""
+
+
+def first2_instructions(contract):
+    return FIRST2 + '\nTask interface: ' + contract['interface'] + '\nObjective: ' + contract['objective'] + '\n'
+
+
+def last_cpp_block(text):
+    """The last fenced C++ block of a free-text reply that contains main(), else None."""
+    if not isinstance(text, str):
+        return None
+    blocks = [b for b in re.findall(r'```[ \t]*(?:cpp|c\+\+|C\+\+|cc|cxx)?[ \t]*\n(.*?)```', text, re.S) if 'main' in b]
+    return blocks[-1] if blocks else None
+
+
 def variant_instructions(arm, contract):
     base = BASE_ARM[arm]
     text = instructions(base, contract)
@@ -1156,10 +1204,13 @@ def variant_instructions(arm, contract):
     if arm == 'open_labmcaq':
         assert head.count(QUICK) == 1 and head.count('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}') == 1
         head = head.replace(QUICK, QUICK_MCA).replace('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}', 'or, for a measurement-only reply: {"submit":false,"analysis":"<optional source of analyze>","test":["<optional expression>", ...],"purpose":"<optional one line>"}')
-    if arm == 'open_aleedit':
+    if arm in ('open_aleedit', 'open_alefirst2e'):
         assert NOTEBOOK_RETURN in head
         head = head.replace(NOTEBOOK_RETURN, EDITS + '\n' + NOTEBOOK_RETURN.replace(
             '{"source":"<complete program>"', '{"source":"<complete program>" (or "edits":[{"find":"...","replace":"..."}, ...])'))
+    if arm in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e'):
+        assert ALEDIAG in head
+        head = head.replace(ALEDIAG, ALEFIRST + ALEDIAG)
     if arm == 'open_labx':
         assert DIAG in head
         head = head.replace(DIAG, DIAG + DIAGX)

@@ -179,7 +179,12 @@ def main():
                     if traces:
                         view['program_trace'] = traces
                 row_variant = dict(variant=variant, budget=view.get('budget'), trace_programs=sorted(view.get('program_trace') or {}))
-                outgoing = dict(wire, instructions=lean.instructions(variant, self.config['task_contract']),
+                first2 = variant in ('open_alefirst2', 'open_alefirst2e') and len(self.observations) <= 1
+                if first2 and self.__dict__.get('first2_refused'):
+                    view['your_refused_first_program'] = self.first2_refused
+                row_variant['first_draft_step'] = first2
+                outgoing = dict(wire, instructions=(lean.first2_instructions(self.config['task_contract']) if first2
+                                                    else lean.instructions(variant, self.config['task_contract'])),
                                 input=json.dumps(view, sort_keys=True, separators=(',', ':')))
                 self.open_context = dict(aliases=aliases, shown=shown, slot=index)
                 row = dict(slot=index, native_rule=slot['rule'], native_parent=slot['assigned_parent'],
@@ -443,6 +448,48 @@ def main():
             dump(log, history)
             return out
 
+        def ale_precheck(self, source):
+            """open_alefirst: compile and judge a program on the first PRECHECK_CASES DEV cases (no evaluation).
+            Returns None when it passes (or the check itself fails), else the compiler/judge problem text."""
+            import hashlib
+            import importlib.util
+            config = self.config
+            spec = importlib.util.spec_from_file_location('alefirst_evaluator', config['adapter_module'])
+            ev = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(ev)
+            cfg = dict(config['adapter_config'])
+            root = self.output.parent / 'precheck'
+            root.mkdir(parents=True, exist_ok=True)
+            raw = json.dumps(json.loads(Path(cfg['data_path']).read_bytes())[:lean.PRECHECK_CASES]).encode()
+            path = root / 'cases.json'
+            path.write_bytes(raw)
+            cfg.update(data_path=str(path), input=str(path), data_sha256=hashlib.sha256(raw).hexdigest())
+            log = self.__dict__.setdefault('precheck_log', [])
+            entry = dict(attempt=len(log))
+            log.append(entry)
+            try:
+                result = ev.Adapter(cfg, root / f'attempt-{entry["attempt"]}').evaluate(source)
+            except Exception as error:  # an infrastructure failure never blocks the search
+                entry['infra_error'] = (type(error).__name__ + ': ' + str(error))[:400]
+                dump(self.output / 'PRECHECK.json', log)
+                return None
+            error = result.get('error')
+            entry.update(error=error, rows=[dict(judge=r['judge'], time=r['time'], message=r['message'])
+                                            for r in result.get('raw_rows') or []])
+            problem = None
+            if error:
+                if error.startswith(('judge did not finish', 'judge worker exit', 'judge returned')):
+                    entry['infra_error'] = error[:400]  # the judge, not the program: let the evaluation decide
+                else:
+                    problem = error[:1500]
+            else:
+                bad = [[k, r['judge'], r['time'], r['message']] for k, r in enumerate(result['raw_rows']) if r['judge'] != 'ACCEPTED']
+                if bad:
+                    problem = 'not accepted on cases [index, judge, seconds, message]: ' + json.dumps(bad)[:1400]
+            entry['problem'] = problem
+            dump(self.output / 'PRECHECK.json', log)
+            return problem
+
         def mechanism_account(self, config):
             """Measured credit of the best program's mechanisms and of the author's pending candidate tests."""
             import numpy as np
@@ -537,7 +584,14 @@ def main():
             reply = decision
             if receipt.get('json_format_failure') or not receipt.get('decision_object_admitted'):
                 original = (receipt.get('json_format_failure') or {}).get('original_response')
-                parsed = lenient(original)
+                parsed = None
+                if variant_of(self) in ('open_alefirst2', 'open_alefirst2e') and len(self.observations) <= 1:
+                    code = lean.last_cpp_block(original)
+                    if code is not None:
+                        parsed = dict(source=code)
+                        row['first_draft_block'] = len(code)
+                if parsed is None:
+                    parsed = lenient(original)
                 if parsed is None:
                     row['outcome'] = 'JSON_FAILURE'
                     self.open_problem = 'Your last reply was not one parseable JSON object; nothing was evaluated.'
@@ -586,7 +640,7 @@ def main():
                 decision.update(action='FINALIZE', reason='analysis only', evidence_refs=[])
                 self.save_open()
                 return super().apply(decision)
-            if variant == 'open_aleedit' and isinstance(reply, dict) and not reply.get('source') and isinstance(reply.get('edits'), list):
+            if variant in ('open_aleedit', 'open_alefirst2e') and isinstance(reply, dict) and not reply.get('source') and isinstance(reply.get('edits'), list):
                 valid = [o for o in self.observations if o.get('eligible_for_frontier')]
                 problem = None
                 if not valid:
@@ -629,6 +683,22 @@ def main():
                 q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
                 q['since_eval'] = 0
                 q['refused'] = 0
+            if (variant in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e') and isinstance(reply, dict) and isinstance(reply.get('source'), str)
+                    and reply['source'].strip() and len(self.observations) <= 1
+                    and not self.__dict__.get('precheck_done')):
+                self.precheck_done = True  # one precheck (and at most one refund) per search
+                problem = self.ale_precheck(lean.carry_cpp(reply['source']))
+                row['precheck'] = dict(passed=problem is None, problem=(problem or '')[:400])
+                if problem is not None:
+                    self.first2_refused = reply['source'][:60000]
+                    formal.TRIALS += 1  # no evaluation was used: the logical decision is refunded
+                    row.update(outcome='REPLY_REJECTED', code='PRECHECK', error=problem[:400], trials=formal.TRIALS)
+                    self.open_problem = ('PRECHECK: before its first evaluation your program was compiled and run on the first %d DEV '
+                                         'cases and failed. %s Nothing was evaluated; that decision was refunded (once per search). '
+                                         'Fix the program and send it again.' % (lean.PRECHECK_CASES, problem))
+                    self.save_open()
+                    self._paid_admission_response = None
+                    return self.reject_paid_admission(response, FormatRejection('PRECHECK', '$', problem[:300]))
             try:
                 translated, record = lean.translate(reply, arm=arm, aliases=context['aliases'], shown=context['shown'],
                                                     programs=self.programs, root=self.config['initial_source_sha256'],

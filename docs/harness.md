@@ -22,6 +22,11 @@ The experiments ran inside an existing search harness that is not part of this r
 | `WITNESS_FRONTIERCS` | `fcs_build.py` | Local FrontierCS problems directory. |
 | `WITNESS_ALE_PYTHON` | `ale_evaluator.py` | Interpreter with `ale_bench` installed. |
 | `WITNESS_SANDBOX_VENV`, `WITNESS_SANDBOX_PYTHON` | evaluators, baselines | Environment visible inside the evaluation sandbox. |
+| `WITNESS_UPSTREAM_BASE_URL`, `WITNESS_UPSTREAM_API_KEY` | `baselines/common/llm_gate.py` | Upstream provider behind the baselines' metering gate. |
+| `WITNESS_PRICE_PER_MTOK`, `WITNESS_CAP_USD` | baselines | Price for the gate's spend estimate; optional per-run cap. |
+| `WITNESS_EVAL_PYTHON`, `WITNESS_NEW` | baselines | Interpreter of the board adapter's environment; evaluated candidates per run. |
+| `WITNESS_BLIND_CPUS` | `baselines/shinka/shinka_blind.py` | Cores for the blind refit. |
+| `CORAL_VENV`, `CORAL_CODEX_BIN`, `CORAL_SRC`, `WITNESS_CORAL_READ`, `CORAL_GXX_IMAGE` | `baselines/coral/` | CORAL install, Codex runtime, agent read allowlist, compile image. |
 
 ## Sandbox requirements
 

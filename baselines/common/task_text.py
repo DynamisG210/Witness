@@ -1,5 +1,8 @@
-"""Root program and task text shared by the external baselines (copied from run_shinka.py, unchanged)."""
+"""Root program and task text shared by every external baseline (the same text for each framework)."""
 from pathlib import Path
+
+ALE_PREAMBLE = ('You are a world-class algorithm engineer, and you are very good at programming. Now, you are participating '
+                'in a programming contest. You are asked to solve a heuristic problem, known as an NP-hard problem.\n\n')
 
 
 def task_message(kind, contract):

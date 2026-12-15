@@ -25,7 +25,7 @@ witness/      method and task adapters (one import namespace; modules import eac
   sr_*.py           LLM-SRBench boards: builder, sandboxed evaluator, worker, verifier binding
   ale_*.py          ALE-Bench boards: builder, evaluator, worker, binding, sealed private evaluation
   fcs_*.py          FrontierCS boards: builder, evaluator, binding, sealed blind
-baselines/    adapters for the external baselines (ShinkaEvolve, EvoX, AgentDiscover) on the same boards
+baselines/    adapters for the external baselines (OpenEvolve, ShinkaEvolve, EvoX, CORAL; AgentDiscover optional) on the same boards
 analysis/     pre-registered problem selection
 configs/      pre-registered problem sets
 docs/         method, protocol and harness notes
@@ -46,9 +46,10 @@ Every arm, including the ablations, is defined in `witness/lean.py` (`ARMS`). Th
 | `open_labd` | **See** + **Ask** (analysis sandbox), equation discovery. |
 | `open_labnl` | **Witness, equation discovery**: See + Ask + Accumulate (300 characters × last 4 notebook entries). |
 | `open_alediag` | Naive author + **See** (per-case diagnostics), program tasks. |
-| `open_alelab` | **Witness, program tasks** (ALE-Bench, FrontierCS): See + Ask + Accumulate. |
+| `open_alelab` | See + Ask + Accumulate, program tasks (ALE-Bench, FrontierCS); base of the program-task variants. |
+| `open_alefirst2e` | **Witness, program tasks**: `open_alelab` with a dedicated first-program step (compile precheck on the first DEV cases) and find/replace edits. |
 
-The other arms are the negative results recorded in [docs/method.md](docs/method.md): process scaffolds, thicker system diagnostics, and tools that operate the fitted model.
+The other arms are the ablations and variants listed in [docs/method.md](docs/method.md): process scaffolds, thicker system diagnostics, tools that operate the fitted model, and second-round variants of the base arms.
 
 ## Status
 
