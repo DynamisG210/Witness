@@ -23,6 +23,15 @@
 - Blind: the toolkit's private evaluation, once per delivered program (`witness/ale_blind.py`), reported as performance.
 - Output cap 16384 tokens per call.
 
+## Program speed (AlgoTune)
+
+- Data: `witness/at_bench.py` prepares the selected tasks from a local AlgoTune checkout. The starting program of every method is the official reference solver, made self-contained. `witness/at_dev_ref.py` times the reference once (10 runs, minimum) and freezes it.
+- Board builder: `witness/at_build.py`; evaluator: `witness/at_evaluator.py` with the judge service `witness/at_judge.py`.
+- Timing follows AlgoTune's own measurement: one thread on one exclusive core, every run in a fresh process image after one untimed call on a different instance, the minimum over runs, validity by the task's own `is_solution`. Differences, the same for all methods: the process image is a fork of a parent that has imported the program and called it once, Python 3.10, and no C compiler, JAX, PyTorch or Cython.
+- DEV: the first 20 official training instances, 3 runs each. Case score = 1000 × reference time / program time. If any case fails, is invalid or takes more than 10 times the reference time, every case scores 0.
+- Test: the 100 official test instances, 10 runs each, timed after all searches on the task have ended, with all methods' programs and the reference in one session on one core (`witness/at_blind.py`). Score = mean speedup; 1 if any instance is not accepted or the mean is below 1.
+- Tasks: 20 drawn with seed 20261218 before any of them was measured (`analysis/algotune_selection.py`, `configs/ALGOTUNE_SELECTION.json`).
+
 ## Algorithmic problems (FrontierCS)
 
 - Board builder: `witness/fcs_build.py`; evaluator: `witness/fcs_evaluator.py` with a local judge container.
@@ -32,4 +41,4 @@
 ## Baselines
 
 - Plain loop (`open_naive`) and LLM-SR prompt (`open_llmsr`) run through the same harness.
-- ShinkaEvolve and EvoX run with their own search loops on the same boards; see [baselines/README.md](../baselines/README.md).
+- OpenEvolve, ShinkaEvolve, EvoX and CORAL run with their own search loops on the same boards; see [baselines/README.md](../baselines/README.md).

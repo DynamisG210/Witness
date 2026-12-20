@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 import re
 
-ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag', 'open_labq', 'open_aleq', 'open_aleinst', 'open_labx', 'open_labnlh', 'open_aledelta', 'open_alestub', 'open_alemfirst', 'open_labmca', 'open_labparam', 'open_labnlhq', 'open_labmcaq', 'open_aleedit', 'open_aleautoinst', 'open_alemca', 'open_alemcs', 'open_alefirst', 'open_alefirst2', 'open_alefirst2e')
-BASE_ARM = {'open_alefirst2e': 'open_alelab', 'open_alefirst2': 'open_alelab', 'open_alefirst': 'open_alelab', 'open_labmcaq': 'open_labnl', 'open_labparam': 'open_labnl', 'open_labnlhq': 'open_labnl', 'open_labmca': 'open_labnl', 'open_labx': 'open_labnl', 'open_labnlh': 'open_labnl', 'open_aledelta': 'open_alelab', 'open_alestub': 'open_alelab', 'open_alemfirst': 'open_alelab', 'open_labq': 'open_labnl', 'open_aleq': 'open_alelab', 'open_aleinst': 'open_alelab', 'open_alemcs': 'open_alelab', 'open_alemca': 'open_alelab', 'open_aleautoinst': 'open_alelab', 'open_aleedit': 'open_alelab'}
+ARMS = ('open', 'open_mech', 'open_line', 'open_mem', 'open_xmem', 'open_best', 'open_lite', 'open_lite2', 'open_cold', 'open_cmem', 'open_cold_latest', 'open_cold2', 'open_cold3', 'open_mech_e', 'open_act', 'open_port', 'open_ledger', 'open_probe', 'open_deep', 'open_hmem', 'open_dmem', 'open_space', 'open_naive', 'open_diag', 'open_diag2', 'open_llmsr', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_proc', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab', 'open_alediag', 'open_labq', 'open_aleq', 'open_aleinst', 'open_labx', 'open_labnlh', 'open_aledelta', 'open_alestub', 'open_alemfirst', 'open_labmca', 'open_labparam', 'open_labnlhq', 'open_labmcaq', 'open_aleedit', 'open_aleautoinst', 'open_alemca', 'open_alemcs', 'open_alefirst', 'open_alefirst2', 'open_alefirst2e', 'open_alefirst3e', 'open_toolnl', 'open_procb', 'open_procw', 'open_labfix', 'open_naive40k', 'open_labnl40k')
+BASE_ARM = {'open_toolnl': 'open_labnl', 'open_procb': 'open_naive', 'open_procw': 'open_labnl', 'open_labfix': 'open_labnl', 'open_naive40k': 'open_naive', 'open_labnl40k': 'open_labnl', 'open_alefirst3e': 'open_alelab', 'open_alefirst2e': 'open_alelab', 'open_alefirst2': 'open_alelab', 'open_alefirst': 'open_alelab', 'open_labmcaq': 'open_labnl', 'open_labparam': 'open_labnl', 'open_labnlhq': 'open_labnl', 'open_labmca': 'open_labnl', 'open_labx': 'open_labnl', 'open_labnlh': 'open_labnl', 'open_aledelta': 'open_alelab', 'open_alestub': 'open_alelab', 'open_alemfirst': 'open_alelab', 'open_labq': 'open_labnl', 'open_aleq': 'open_alelab', 'open_aleinst': 'open_alelab', 'open_alemcs': 'open_alelab', 'open_alemca': 'open_alelab', 'open_aleautoinst': 'open_alelab', 'open_aleedit': 'open_alelab'}
 Q_ARMS = ('open_labq', 'open_aleq', 'open_alemfirst', 'open_labnlhq', 'open_labmcaq')
 Q_PER_EVALUATION = 2
 Q_TOTAL = 12
@@ -804,6 +804,7 @@ the next state as analysis_output (the first 1500 characters). It costs no evalu
 seconds). Use it to measure whatever would help you improve the program.
 '''
 CPP_TASK = False
+NOT_COUNTED = 'a case was not accepted, so under the contest rule every case scores 0'
 
 
 def is_ale(config):
@@ -884,7 +885,7 @@ def case_diagnostics(config, observation, stderr=False):
                time_limit=config['adapter_config']['time_limit'], max_time=max(r['time'] for r in rows),
                cases=cases, score_vs_first_line_number=corr)
     if any(r['score'] != r['raw_score'] for r in rows):
-        out['not_counted'] = 'a case was not accepted, so under the contest rule every case scores 0'
+        out['not_counted'] = NOT_COUNTED
     messages = {}
     for k, r in enumerate(rows):
         if r['judge'] != 'ACCEPTED':
@@ -1135,6 +1136,7 @@ compile, crashes, exceeds the time limit or is not accepted by the judge, it com
 compiler or judge messages (no scores) and that decision is refunded, once per search.
 '''
 PRECHECK_CASES = 4
+PRECHECK_VERB = 'compiled and run'
 
 
 FIRST2 = """You are a world-class algorithm engineer, and you are very good at programming. You are participating
@@ -1164,10 +1166,13 @@ def first2_instructions(contract):
 
 
 def last_cpp_block(text):
-    """The last fenced C++ block of a free-text reply that contains main(), else None."""
+    """The last fenced program block of a free-text reply (C++ with main(), or Python on AlgoTune boards), else None."""
     if not isinstance(text, str):
         return None
-    blocks = [b for b in re.findall(r'```[ \t]*(?:cpp|c\+\+|C\+\+|cc|cxx)?[ \t]*\n(.*?)```', text, re.S) if 'main' in b]
+    if PYTHON_PROGRAMS:
+        blocks = [b for b in re.findall(r'```[ \t]*(?:python|py|Python|python3)?[ \t]*\n(.*?)```', text, re.S) if b.strip()]
+    else:
+        blocks = [b for b in re.findall(r'```[ \t]*(?:cpp|c\+\+|C\+\+|cc|cxx)?[ \t]*\n(.*?)```', text, re.S) if 'main' in b]
     return blocks[-1] if blocks else None
 
 
@@ -1204,11 +1209,11 @@ def variant_instructions(arm, contract):
     if arm == 'open_labmcaq':
         assert head.count(QUICK) == 1 and head.count('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}') == 1
         head = head.replace(QUICK, QUICK_MCA).replace('or, for an analysis-only reply: {"submit":false,"analysis":"<source of analyze>","purpose":"<optional one line>"}', 'or, for a measurement-only reply: {"submit":false,"analysis":"<optional source of analyze>","test":["<optional expression>", ...],"purpose":"<optional one line>"}')
-    if arm in ('open_aleedit', 'open_alefirst2e'):
+    if arm in ('open_aleedit', 'open_alefirst2e', 'open_alefirst3e'):
         assert NOTEBOOK_RETURN in head
         head = head.replace(NOTEBOOK_RETURN, EDITS + '\n' + NOTEBOOK_RETURN.replace(
             '{"source":"<complete program>"', '{"source":"<complete program>" (or "edits":[{"find":"...","replace":"..."}, ...])'))
-    if arm in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e'):
+    if arm in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e', 'open_alefirst3e'):
         assert ALEDIAG in head
         head = head.replace(ALEDIAG, ALEFIRST + ALEDIAG)
     if arm == 'open_labx':
@@ -1217,6 +1222,7 @@ def variant_instructions(arm, contract):
     if arm == 'open_labnlh':
         assert TOOL in head
         head = head.replace(TOOL, TOOLH)
+    head = controlled_instructions(arm, head)
     return head + '\nTask interface: ' + tail
 
 
@@ -2007,3 +2013,214 @@ def translate(reply, *, arm, aliases, shown, programs, root, first=False):
     record.update(parent=alias, parent_sha256=parent)
     return dict(action='GENERATE_NEW', reason=reason, evidence_refs=[], parent_ids=[parent],
                 execute_indices=[0], programs=[program]), record
+
+
+# ---------------- arms of the controlled analyses (equation discovery) ----------------
+NAIVE_RETURN = 'Return one JSON object only: {"source":"<complete program>"}\n'
+PROCESS = '''
+Work from your experiment ledger. The state has experiment_ledger: one row for each earlier reply, with your plan,
+expected change, rationale and choice, and the DEV objective the system measured for that program (filled in by the
+system). Read it first. In each reply state in "plan", in one sentence, the structure this program tests; in
+"expected" the change in the DEV objective you expect; in "rationale" why; and choose in "choice" one of "continue"
+(refine the current line), "pivot" (change one structural part of it) or "restart" (start a new structure). If the
+last two programs did not improve the best DEV objective, first compare one alternative path in your rationale before
+you choose. Submit exactly one program. plan, expected and rationale are cut at 160 characters each; the ledger shows
+at most the last 12 rows.
+'''
+PROC_FIELDS = '"plan":"<one sentence>","expected":"<expected change>","rationale":"<why>","choice":"continue|pivot|restart",'
+PROC_CHOICES = ('continue', 'pivot', 'restart')
+PROC_ROWS = 12
+PROC_CHARS = 160
+FIXTOOL = '''
+You may also include "analysis": true to request the system's fixed residual analysis of the current best program.
+Before your next decision the system runs it in the sandbox on the DEV rows and shows, always in this order: (1) the
+mean and RMS residual (target - prediction, in units of the target's standard deviation) in quantile bins of each
+input and of the predicted value; (2) the largest correlations of the residual with squares, pairwise products,
+logarithms and periodic functions of the inputs; (3) whether the strongest of these associations, found on the even
+DEV rows, holds on the odd DEV rows. Its output appears in the next state as analysis_output (the first 1500
+characters). It costs no evaluation.
+'''
+TOKEN_LIMIT = 40000
+BUDGET40K = '''
+This search has a budget of 40,000 tokens: the input and output tokens of all your model calls added up, and at most
+50 evaluations. state.token_budget shows the tokens used and left before this reply. A reply that takes the total past
+the budget is not evaluated, and the search stops there. The delivery rule is unchanged.
+'''
+BUDGET_ARMS = ('open_naive40k', 'open_labnl40k')
+PROC_ARMS = ('open_procb', 'open_procw')
+
+
+def controlled_instructions(arm, head):
+    if arm == 'open_toolnl':
+        assert head.count(DIAG) == 1
+        head = head.replace(DIAG, '')
+    if arm in PROC_ARMS:
+        ret = NAIVE_RETURN if arm == 'open_procb' else NOTEBOOK_RETURN
+        assert head.count(ret) == 1, arm
+        head = head.replace(ret, PROCESS + '\n' + ret.replace('{"source"', '{' + PROC_FIELDS + '"source"'))
+    if arm == 'open_labfix':
+        assert head.count(TOOL) == 1 and head.count(NOTEBOOK_RETURN) == 1
+        head = head.replace(TOOL, FIXTOOL).replace(
+            NOTEBOOK_RETURN, NOTEBOOK_RETURN.replace('"analysis":"<optional source of analyze>"', '"analysis":true|false'))
+    if arm in BUDGET_ARMS:
+        ret = NAIVE_RETURN if arm == 'open_naive40k' else NOTEBOOK_RETURN
+        assert head.count(ret) == 1, arm
+        head = head.replace(ret, BUDGET40K + '\n' + ret)
+    return head
+
+
+def proc_fields(reply):
+    """The ledger fields of a process-arm reply, clipped; compliance flags kept for the format audit."""
+    row, bad = {}, []
+    for k in ('plan', 'expected', 'rationale'):
+        v = reply.get(k) if isinstance(reply, dict) else None
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            v = str(v)
+        if not (isinstance(v, str) and v.strip()):
+            bad.append(k)
+            v = None
+        elif len(v.strip()) > PROC_CHARS:
+            bad.append(k + '_long')
+        row[k] = clip(v.strip(), PROC_CHARS) if v else None
+    c = reply.get('choice') if isinstance(reply, dict) else None
+    c = c.strip().lower() if isinstance(c, str) else None
+    if c not in PROC_CHOICES:
+        bad.append('choice')
+        c = None
+    row['choice'] = c
+    return row, bad
+
+
+def experiment_ledger(rows, observations, aliases):
+    out = []
+    for r in rows[-PROC_ROWS:]:
+        k = r['obs_index']
+        obs = observations[k] if k < len(observations) else None
+        out.append(dict(id=aliases[obs['program_id']] if obs else None, plan=r['plan'], expected=r['expected'],
+                        rationale=r['rationale'], choice=r['choice'],
+                        measured=(obs['fitness'] if obs.get('eligible_for_frontier') else 'failed') if obs else 'not evaluated'))
+    return out
+
+
+FIXED_ANALYZE = """def analyze(X, y, pred, names):
+    import numpy as np
+    X = np.asarray(X, float); y = np.asarray(y, float); p = np.asarray(pred, float)
+    if X.ndim == 1:
+        X = X[:, None]
+    names = list(names) if names is not None and len(names) == X.shape[1] else ['x%d' % j for j in range(X.shape[1])]
+    sy = float(np.std(y)) or 1.0
+    r = (y - p) / sy
+    ok = np.isfinite(r) & np.isfinite(X).all(axis=1)
+    X, r, p = X[ok], r[ok], p[ok]
+    n = len(r)
+    out = ['rows %d  rms %.3g  mean %.3g (units of sd(target))' % (n, float(np.sqrt(np.mean(r * r))), float(np.mean(r)))]
+    out.append('(1) residual by quantile bin (low -> high): mean | rms')
+    cols = [(names[j], X[:, j]) for j in range(X.shape[1])] + [('prediction', p)]
+    for name, v in cols:
+        q = np.quantile(v, [0.2, 0.4, 0.6, 0.8])
+        b = np.searchsorted(q, v, side='right')
+        m = [float(np.mean(r[b == k])) if np.any(b == k) else float('nan') for k in range(5)]
+        s = [float(np.sqrt(np.mean(r[b == k] ** 2))) if np.any(b == k) else float('nan') for k in range(5)]
+        out.append('%s: %s | %s' % (name[:12], ' '.join('%.2f' % x for x in m), ' '.join('%.2f' % x for x in s)))
+    feats = {}
+    for j, a in enumerate(names):
+        x = X[:, j]
+        feats[a + '^2'] = x * x
+        ax = np.abs(x)
+        if np.all(ax > 0):
+            feats['log|' + a + '|'] = np.log(ax)
+        span = float(np.max(x) - np.min(x))
+        if span > 0:
+            for k in (1, 2, 4, 8, 16):
+                w = 2 * np.pi * k / span
+                feats['sin(%d*2pi*%s/range)' % (k, a)] = np.sin(w * x)
+                feats['cos(%d*2pi*%s/range)' % (k, a)] = np.cos(w * x)
+        for i in range(j + 1, len(names)):
+            feats[names[i] + '*' + a] = X[:, i] * x
+
+    def corr(f, rr):
+        f = f - np.mean(f); rr = rr - np.mean(rr)
+        d = float(np.sqrt(np.sum(f * f) * np.sum(rr * rr)))
+        return float(np.sum(f * rr)) / d if d > 0 else 0.0
+    cs = sorted(((corr(f, r), k) for k, f in feats.items() if np.all(np.isfinite(f))), key=lambda t: -abs(t[0]))
+    out.append('(2) largest |corr(residual, basis)|:')
+    out.append('  '.join('%s %.2f' % (k, c) for c, k in cs[:8]) or 'none')
+    ev, od = np.arange(n) % 2 == 0, np.arange(n) % 2 == 1
+    ce = sorted(((corr(f[ev], r[ev]), k) for k, f in feats.items() if np.all(np.isfinite(f))), key=lambda t: -abs(t[0]))
+    if ce and od.sum() > 2:
+        c0, k0 = ce[0]
+        c1 = corr(feats[k0][od], r[od])
+        held = (c0 * c1 > 0) and abs(c1) >= 0.5 * abs(c0)
+        out.append('(3) strongest on even rows: %s %.2f; on odd rows %.2f -> %s' % (k0, c0, c1, 'holds' if held else 'does not hold'))
+    else:
+        out.append('(3) not enough rows')
+    print('\\n'.join(out))
+"""
+
+
+# ---------------- AlgoTune boards (Python programs, run time is the score) ----------------
+# The method is the program arm unchanged: same steps, budgets, views, edits and refusals. Only the domain interface
+# differs: Python instead of C++, and the texts speak of run time instead of contest scores.
+PYTHON_PROGRAMS = False
+ALGOTUNE_TEXTS = dict(
+    ALEDIAG='''
+The state also has case_diagnostics for the best program (and the latest, when different), measured
+by the system on the DEV cases: for each case [index, reference solver's time in ms, case score (1000 x
+speedup), seconds used, result when not accepted]; the message for the cases that were not accepted; and
+the correlation of the score with the reference time. These are measurements, not instructions.
+''',
+    ALETOOL='''
+You may also include "analysis": the source of a Python function analyze(cases), which may use every
+package listed in the task. Before your next decision the system runs it in the sandbox, on one core, with
+the DEV cases of the current best program: cases is a list with one dict per DEV case holding "problem"
+(the object given to solve, generated when you read it), "reference_ms", "time_ms" (the best program's
+measured time), "score", "judge" and "message". "from program import Solver" imports the current best program,
+so you can time its stages, profile it or compare kernels on these inputs. What it prints and what it
+returns (as text) appear in the next state as analysis_output (the first 1500 characters). It costs no
+evaluation (at most 40 CPU seconds, compilation included). Use it to measure whatever would help you improve
+the program.
+''',
+    ALEFIRST='''
+This is a performance-engineering task: every answer has to stay valid, and run time is what scores. Write
+every program as a strong, complete solver. In particular the first program you build from P0 should already
+be a complete, fast design, not a small patch of the reference: a better algorithm or formulation first, then
+the fastest way to run it on one core. Later decisions then refine a strong program instead of rebuilding a
+weak one. Before your first program is evaluated the system runs it on the first 4 DEV cases; if it does not
+run, crashes, exceeds the time limit or returns an invalid solution, it comes back to you with the
+error messages (no scores) and that decision is refunded, once per search.
+''',
+    FIRST2='''You are a world-class performance engineer, and you are very good at algorithms and numerical computing. Your
+job is to make one function run as fast as possible while it keeps returning valid solutions (the problem is in the
+state, under "task"): what scores is the speedup over the reference solver.
+
+The state is JSON: the task, the starting program P0 (the reference solver) with its measurements on the DEV cases, and
+the budget of the search. This step writes the first real program of the search. Make it a strong, complete solver, not
+a small patch of P0: analyse what the problem and its validity check require and where the reference spends its time,
+then design the approach - typically a better algorithm or formulation first, then the fastest way to run it on one
+core - and keep every answer valid. Be thoughtful: explain
+your reasoning thoroughly before the code. Later decisions will refine this program, so build it to be improved.
+
+Before it is evaluated the system runs it on the first 4 DEV cases; if it does not run, crashes,
+exceeds the time limit or returns an invalid solution, it comes back to you (as your_refused_first_program, with the
+error messages, no scores) and that decision is refunded, once per search.
+
+Reply format for this step only: your explanation, then the complete Python program in one ```python code block (the last
+```python block of the reply is taken). No JSON is needed for this reply; the following steps use the search's own JSON
+reply format.
+''',
+    EDITS='''
+Instead of "source" you may send "edits": an ordered list of {"find": text that occurs exactly once in
+the current best program's Python source as shown in sources, "replace": its replacement}. The system
+applies them in order to the best program and measures the result like any other program. Edits let
+a program grow over the search without rewriting it; a complete "source" is still allowed at any time.
+''',
+    NOT_COUNTED='a case was not accepted, so the program has no speedup and every case scores 0',
+    PRECHECK_VERB='run',
+    PYTHON_PROGRAMS=True,
+)
+CONTEST_TEXTS = {name: globals()[name] for name in ALGOTUNE_TEXTS}
+
+
+def set_domain(name):
+    """Select the program-task texts: 'contest' (ALE-Bench, FrontierCS; the default) or 'algotune'."""
+    globals().update({'contest': CONTEST_TEXTS, 'algotune': ALGOTUNE_TEXTS}[name])

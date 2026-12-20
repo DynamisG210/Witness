@@ -10,22 +10,24 @@ Seven methods run on the same boards: the same root program, task text, DEV eval
 | ShinkaEvolve | `shinka/` | External framework. |
 | EvoX | `evox/` | External framework, through SkyDiscover. |
 | CORAL | `coral/` | External agentic framework (one Codex agent). |
-| Witness | `witness/lean.py`, arms `open_labnl` (equations) and `open_alefirst2e` (programs) | This method. |
+| Witness | `witness/lean.py`, arms `open_labnl` (equations) and `open_alefirst3e` (programs) | This method. |
 
 naive and LLM-SR are arms of the Witness author view, so they share the harness, evaluator, budget and model checks with Witness itself; see [../docs/method.md](../docs/method.md). The external frameworks run their own search loops through the adapters here. Install each in its own environment; no endpoint or key is stored here.
 
 ## Shared pieces (`common/`)
 
-- `llm_gate.py PORT LOG [STOP_FILE [CAP_USD]]`: a local OpenAI-compatible metering gate. Every framework is pointed at `http://127.0.0.1:PORT/v1` with a dummy key; the gate forces `gpt-6.2-sol` and effort `low` on every request, holds the real key (`WITNESS_UPSTREAM_BASE_URL`, `WITNESS_UPSTREAM_API_KEY`), logs model, effort and tokens per call, refuses calls once the run's STOP file exists, and can stop a run at a spend cap (`WITNESS_PRICE_PER_MTOK` sets the price used for the estimate).
-- `eval_card.py CARD PROGRAM OUTDIR`: one DEV evaluation with the board's frozen adapter. ALE: `combined_score` = mean DEV score (negated when minimizing), 0 when incorrect. Equations: `combined_score` = −log10(DEV NMSE), −100 for a failed fit.
+- `llm_gate.py PORT LOG [STOP_FILE [CAP_USD]]`: a local OpenAI-compatible metering gate. Every framework is pointed at `http://127.0.0.1:PORT/v1` with a dummy key; the gate forces `gpt-6.2-sol` and effort `low` on every request, sends chat requests upstream as Responses requests (some providers ignore the effort setting on the chat route; `WITNESS_GATE_CHAT=1` turns this off), holds the real key (`WITNESS_UPSTREAM_BASE_URL`, `WITNESS_UPSTREAM_API_KEY`), logs model, effort and tokens per call, refuses calls once the run's STOP file exists, and can stop a run at a spend cap (`WITNESS_PRICE_PER_MTOK` sets the price used for the estimate).
+- `eval_card.py CARD PROGRAM OUTDIR`: one DEV evaluation with the board's frozen adapter. ALE: `combined_score` = mean DEV score (negated when minimizing), 0 when incorrect. Equations: `combined_score` = −log10(DEV NMSE), −100 for a failed fit. AlgoTune: the mean case score, 0 when any case is not accepted.
 - `task_text.py`: the root program and task text every framework receives.
 - `sky_job.py SEARCH CARD OUT GATE_PORT`: one SkyDiscover search (`evox`, `openevolve` or `shinkaevolve`). The evaluator counts candidates under a lock and refuses the one past the budget; the gate stops model calls after the last budgeted evaluation. Writes `OUT/SUMMARY.json` (trajectory, delivered program, calls, tokens) and `OUT/LLM_LEDGER.jsonl`. `WITNESS_EVAL_PYTHON` names the interpreter of the board adapter's environment; `WITNESS_NEW` changes the budget; `WITNESS_CAP_USD` sets an optional spend cap.
-- `blind.py RUN_DIR ...`: the sealed blind for any of these runs (equation refit on the sealed TEST panel, or the ALE toolkit's private evaluation), picked from the board card.
+- `plugin_feedback.py`: Witness as a plug-in. With `WITNESS_PLUGIN=HS` or `HW`, `sky_job.py` gives OpenEvolve or ShinkaEvolve the Witness diagnostics of each program (and, with `HW`, the output of the program's own `analyze`) through the framework's feedback channel; equation boards only.
+- `blind.py RUN_DIR ...`: the sealed blind for any of these runs (equation refit on the sealed TEST panel, or the ALE toolkit's private evaluation), picked from the board card. AlgoTune programs are timed together with `witness/at_blind.py` instead.
 
 ## OpenEvolve
 
 - `openevolve/run_openevolve.py CARD OUT GATE_PORT` runs `sky_job.py openevolve`.
 - SkyDiscover's OpenEvolve defaults, except that candidates are evaluated one at a time: copy `openevolve/openevolve_default.yaml` over `skydiscover/optimize/extras/external/defaults/openevolve_default.yaml` in the SkyDiscover checkout.
+- OpenEvolve's own `max_code_length` (10,000 characters by default) is raised to 200,000, because SkyDiscover does not pass its solution-length setting on.
 
 ## ShinkaEvolve
 

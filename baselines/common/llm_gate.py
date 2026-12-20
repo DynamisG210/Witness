@@ -4,6 +4,8 @@ Every baseline framework (SkyDiscover EvoX / OpenEvolve / ShinkaEvolve, CORAL's 
 http://127.0.0.1:PORT/v1 with a dummy key. The gate
   * forces model = gpt-6.2-sol and reasoning effort = low on /v1/responses and /v1/chat/completions requests
     (rewrites the request and logs the rewrite) and refuses any other path except /v1/models;
+  * sends /v1/chat/completions requests upstream as /v1/responses and translates the reply back, because some providers
+    ignore reasoning_effort on the chat route; a request this mapping does not cover is refused, never changed silently
   * attaches the real key, read from the environment and never logged;
   * logs one JSON line per call to LOG: time, path, stream, status, served model, served reasoning effort (when the
     response reports it), input/output/cached/reasoning tokens, seconds, request bytes, estimated USD;
@@ -15,6 +17,7 @@ Environment:
   WITNESS_UPSTREAM_API_KEY    upstream key (required)
   WITNESS_PRICE_PER_MTOK      "input,cached_input,output" USD per million tokens for the spend estimate
                               (default 2,0.1,10)
+  WITNESS_GATE_CHAT=1         keep the chat route for providers that honour reasoning_effort there (default: convert)
 
 usage: python llm_gate.py PORT LOG [STOP_FILE [CAP_USD]]
 """
@@ -39,6 +42,7 @@ SCHEME, rest = BASE.split('://', 1)
 HOST = rest.split('/', 1)[0]
 PREFIX = '/' + rest.split('/', 1)[1] if '/' in rest else ''
 KEY = os.environ['WITNESS_UPSTREAM_API_KEY']
+KEEP_CHAT = os.environ.get('WITNESS_GATE_CHAT') == '1'
 spent = [0.0]
 lock = threading.Lock()
 try:
@@ -51,6 +55,36 @@ except Exception:
 def log(entry):
     with lock, open(LOG, 'a') as f:
         f.write(json.dumps(entry) + '\n')
+
+
+def chat_to_responses(req):
+    """Same messages, Responses wire format. Anything this mapping does not cover is refused, never dropped silently."""
+    known = {'model', 'messages', 'reasoning_effort', 'stream', 'n', 'user', 'response_format', 'seed', 'store'}
+    extra = {k for k in req if k not in known and req[k] is not None}
+    if extra or req.get('stream') or (req.get('n') or 1) != 1:
+        raise ValueError('chat request not mappable: %s stream=%s n=%s' % (sorted(extra), req.get('stream'), req.get('n')))
+    items = []
+    for m in req['messages']:
+        c = m.get('content')
+        if not isinstance(c, str):
+            assert all(p.get('type') == 'text' for p in c), 'non-text content'
+            c = [dict(type='output_text' if m['role'] == 'assistant' else 'input_text', text=p['text']) for p in c]
+        items.append(dict(role=m['role'], content=c))
+    out = dict(model=req['model'], input=items, reasoning=dict(effort=EFFORT), store=False)
+    f = req.get('response_format')
+    if f:
+        assert f.get('type') in ('text', 'json_object'), 'response_format %s' % f.get('type')
+        out['text'] = dict(format=f)
+    return out
+
+
+def responses_to_chat(obj):
+    text = ''.join(c.get('text', '') for o in obj.get('output') or [] if o.get('type') == 'message' for c in o.get('content') or [])
+    u = usage_of(obj)
+    return dict(id=obj.get('id'), object='chat.completion', created=int(obj.get('created_at') or time.time()), model=obj.get('model'),
+                choices=[dict(index=0, message=dict(role='assistant', content=text), finish_reason='stop' if obj.get('status') == 'completed' else 'length')],
+                usage=dict(prompt_tokens=u['input_tokens'], completion_tokens=u['output_tokens'], total_tokens=(u['input_tokens'] or 0) + (u['output_tokens'] or 0),
+                           prompt_tokens_details=dict(cached_tokens=u['cached_tokens']), completion_tokens_details=dict(reasoning_tokens=u['reasoning_tokens'])))
 
 
 def usage_of(obj):
@@ -124,6 +158,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for k in ('temperature', 'top_p'):  # reasoning models reject sampling knobs
                 if k in req:
                     rewrite[k] = req.pop(k)
+        converted = path.endswith('/chat/completions') and not KEEP_CHAT
+        if converted:
+            try:
+                req = chat_to_responses(req)
+            except (ValueError, AssertionError, KeyError) as e:
+                log(dict(t=t0, path=path, refused='unmappable', error=repr(e)[:300]))
+                return self._reply(400, {'error': {'message': 'gate: ' + repr(e)[:200]}})
+            rewrite['route'] = 'chat->responses'
+            path = path.replace('/chat/completions', '/responses')
         stream = bool(req.get('stream'))
         if stream and path.endswith('/chat/completions'):
             req.setdefault('stream_options', {})['include_usage'] = True
@@ -137,14 +180,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             resp = conn.getresponse()
             entry['status'] = resp.status
             if not stream or resp.status != 200:
-                data = resp.read()
-                self.send_response(resp.status)
-                self.send_header('Content-Type', resp.getheader('Content-Type', 'application/json'))
-                self.send_header('Content-Length', str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
+                data = received = resp.read()
+                if converted and resp.status == 200:
+                    data = json.dumps(responses_to_chat(json.loads(received))).encode()
+                try:  # a caller that already hung up must not lose the billed usage of this response
+                    self.send_response(resp.status)
+                    self.send_header('Content-Type', resp.getheader('Content-Type', 'application/json'))
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                except OSError as e:
+                    entry['client_closed'] = repr(e)[:120]
                 try:
-                    obj = json.loads(data)
+                    obj = json.loads(received)
                     entry.update(served_model=obj.get('model'), served_effort=(obj.get('reasoning') or {}).get('effort'), **usage_of(obj))
                     if resp.status != 200:
                         entry['error'] = json.dumps(obj.get('error'))[:300]

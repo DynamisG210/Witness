@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'witness'))
 import lean  # noqa: E402
 
 CONTRACT = {key: f'<{key}>' for key in ('problem', 'variables', 'interface', 'objective', 'parameters', 'runtime', 'visibility')}
-LOCKED = ('open_labnl', 'open_alefirst2e')
+LOCKED = ('open_labnl', 'open_alefirst2e', 'open_alefirst3e')
 
 
 def test_every_arm_has_instructions():
@@ -68,6 +68,32 @@ def test_merge_notes_and_space():
                                                             dict(name='reserve small', expected='e2'), dict(hypothesis='no name')]))
     assert [r['name'] for r in space] == ['Reserve small'] and space[0]['expected'] == 'e2' and space[0]['hypothesis'] == 'h'
     assert len(changes) == 2
+
+
+def test_three_openings_share_the_single_opening_texts():
+    assert lean.instructions('open_alefirst3e', CONTRACT) == lean.instructions('open_alefirst2e', CONTRACT)
+    assert lean.BASE_ARM['open_alefirst3e'] == 'open_alelab'
+
+
+def test_controlled_arms_change_one_thing():
+    text = {arm: lean.instructions(arm, CONTRACT) for arm in ('open_naive', 'open_labnl', 'open_toolnl', 'open_procb', 'open_procw', 'open_labfix')}
+    assert 'residual_diagnostics' not in text['open_toolnl'] and 'analysis_notebook' in text['open_toolnl']
+    assert 'analyze(' not in text['open_procb'] and 'analyze(' in text['open_procw']
+    assert len(set(text.values())) == len(text)
+    compile(lean.FIXED_ANALYZE, 'fixed', 'exec')
+
+
+def test_algotune_domain():
+    contest = lean.instructions('open_alefirst3e', CONTRACT)
+    try:
+        lean.set_domain('algotune')
+        algotune = lean.instructions('open_alefirst3e', CONTRACT)
+        assert 'C++' not in algotune and 'Python' in algotune and 'analyze(' in algotune
+        assert 'C++' not in lean.first2_instructions(CONTRACT)
+        assert lean.last_cpp_block('```python\nx = 1\n```') == 'x = 1\n'
+    finally:
+        lean.set_domain('contest')
+    assert lean.instructions('open_alefirst3e', CONTRACT) == contest
 
 
 if __name__ == '__main__':

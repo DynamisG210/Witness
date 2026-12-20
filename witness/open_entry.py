@@ -22,6 +22,48 @@ from stage import MODEL, canonical, digest, load  # noqa: E402
 EFFORT = os.environ.get('MECH_OPEN_EFFORT', 'low')
 
 
+def is_algotune(config):
+    return str((config.get('task_contract') or {}).get('task', '')).startswith('AlgoTune: ')
+
+
+def analysis_module(config):
+    """The analysis sandbox of a program board: ale_analysis, or its AlgoTune counterpart."""
+    import importlib
+    return importlib.import_module('at_analysis' if is_algotune(config) else 'ale_analysis')
+
+
+# Three independent openings (open_alefirst3e): decisions 1-3 each propose a program from P0 without seeing one another;
+# from decision 4 on the author sees P0, the best opening and everything measured since.
+def route_observations(loop, index):
+    """Control the author view only. Native observations, costs and delivery remain intact."""
+    rows = loop.observations
+    n = index - int('first2_refused' in loop.__dict__)
+    if n <= 3:
+        return rows[:1], {'opening_slot': n}
+    if not hasattr(loop, 'route_choice'):
+        valid = [j for j, row in enumerate(rows) if row.get('eligible_for_frontier')]
+        sign = 1 if loop.config['minimize'] else -1
+        pick = min(valid, key=lambda j: sign*rows[j]['fitness']) if valid else 0
+        loop.route_choice = (len(rows), pick)
+    end, pick = loop.route_choice
+    visible = rows[:1] + ([rows[pick]] if pick else []) + rows[end:]
+    return visible, {'opening_slot': None, 'chosen_observation': pick,
+                     'chosen_source': rows[pick]['program_id'], 'opening_observations': end-1}
+
+
+def route_prompt(original, slot):
+    # All three slots start from the same measured placeholder. Only the first can use a precheck.
+    text = original.replace('the first real program of the search', 'one of three independent proposals from P0')
+    text = text.replace('Later decisions will refine this program, so build it to be improved.',
+                        'The best measured proposal will be available for improvement.')
+    text = text.replace('the following steps use the search\'s own JSON\nreply format.',
+                        'follow the reply format shown on each new step.')
+    if slot != 1:
+        head, rest = text.split('Before it is evaluated', 1)
+        text = head + 'This proposal is evaluated as submitted, without a precheck or refund.\n\nReply format' + rest.split('Reply format',1)[1]
+    return text
+
+
 def lenient(text):
     """Accept one JSON object wrapped in prose or a code fence; return None otherwise."""
     if not isinstance(text, str):
@@ -63,6 +105,9 @@ def main():
             self.open_notes, self.open_show, self.open_audit = [], [], []
             self.open_problem, self.open_context = None, None
             super().__init__(*args, **kwargs)
+            limit = int(self.config.get('study_evaluation_limit', 13))
+            if limit > 13 and formal.TRIALS < limit - 1:
+                formal.TRIALS = limit - 1  # N logical decisions for an N-evaluation card
 
         def record_quality_cost(self, event):
             # Activation check (open_act): an evaluation whose DEV outputs equal its measured
@@ -104,6 +149,7 @@ def main():
                 last_parent = self.branch_slots[-2]['assigned_parent'] if len(self.branch_slots) > 1 else None
                 config = self.config
                 lean.CPP_TASK = lean.is_ale(self.config)
+                lean.set_domain('algotune' if is_algotune(self.config) else 'contest')
                 if arm in ('open_diag', 'open_diag2', 'open_mca', 'open_diagx', 'open_diags', 'open_diagi', 'open_procd', 'open_tool', 'open_labd', 'open_labf', 'open_labh', 'open_labc', 'open_labn', 'open_labw', 'open_labp', 'open_labnl', 'open_labml', 'open_alelab') or lean.is_ale(self.config):
                     # Residual diagnostics need the measured per-row predictions, kept in the evaluation receipts.
                     kept = {}
@@ -122,11 +168,20 @@ def main():
                                                                   classification=arm == 'open_labml', ale=arm == 'open_alelab')
                 if arm == 'open_diagx':
                     config['extrapolation_check'] = self.extrapolation_check(config)
+                visible, route = self.observations, {}
+                last_problem = self.open_problem
+                if variant_of(self) == 'open_alefirst3e':
+                    continuing = hasattr(self, 'route_choice')
+                    visible, route = route_observations(self, index)
+                    if route['opening_slot'] in (2, 3) or (not continuing and not route['opening_slot']):
+                        last_problem = None
+                    if route['opening_slot']:
+                        config = dict(config, analysis_output=None, analysis_notebook=[])
                 view, aliases, shown = lean.build_view(
-                    arm=arm, config=config, observations=self.observations, programs=self.programs,
+                    arm=arm, config=config, observations=visible, programs=self.programs,
                     feedback=self.method_feedback or [], notes=self.open_notes, show=self.open_show,
                     decision_index=index, decisions_total=formal.TRIALS, evaluations_left=left,
-                    last_parent=last_parent, last_problem=self.open_problem, minimize=self.config['minimize'])
+                    last_parent=last_parent, last_problem=last_problem, minimize=self.config['minimize'])
                 variant = variant_of(self)
                 if variant in lean.Q_ARMS:
                     q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
@@ -178,14 +233,29 @@ def main():
                     traces = self.program_traces(view, aliases)
                     if traces:
                         view['program_trace'] = traces
-                row_variant = dict(variant=variant, budget=view.get('budget'), trace_programs=sorted(view.get('program_trace') or {}))
+                if variant == 'open_toolnl':
+                    view.pop('residual_diagnostics', None)
+                if variant in lean.PROC_ARMS:
+                    view['experiment_ledger'] = lean.experiment_ledger(self.__dict__.get('proc_rows', []), self.observations, aliases)
+                if variant in lean.BUDGET_ARMS:
+                    spent = self.tokens_used()
+                    view['token_budget'] = dict(limit=lean.TOKEN_LIMIT, used=spent, left=max(0, lean.TOKEN_LIMIT - spent))
+                row_variant = dict(variant=variant, budget=view.get('budget'), trace_programs=sorted(view.get('program_trace') or {}),
+                                   **({'token_budget': view['token_budget']} if 'token_budget' in view else {}))
                 first2 = variant in ('open_alefirst2', 'open_alefirst2e') and len(self.observations) <= 1
-                if first2 and self.__dict__.get('first2_refused'):
+                if route:
+                    first2 = bool(route['opening_slot'])
+                    row_variant.update(route)
+                if first2 and self.__dict__.get('first2_refused') and route.get('opening_slot', 1) == 1:
                     view['your_refused_first_program'] = self.first2_refused
                 row_variant['first_draft_step'] = first2
                 outgoing = dict(wire, instructions=(lean.first2_instructions(self.config['task_contract']) if first2
                                                     else lean.instructions(variant, self.config['task_contract'])),
                                 input=json.dumps(view, sort_keys=True, separators=(',', ':')))
+                if route.get('opening_slot'):
+                    outgoing['instructions'] = route_prompt(outgoing['instructions'], route['opening_slot'])
+                if os.environ.get('MECH_OPEN_MODEL'):  # model-generation analysis: another request model (the served id is checked below)
+                    outgoing['model'] = os.environ['MECH_OPEN_MODEL']
                 self.open_context = dict(aliases=aliases, shown=shown, slot=index)
                 row = dict(slot=index, native_rule=slot['rule'], native_parent=slot['assigned_parent'],
                            native_payload=slot['logical_payload_sha256'], wire=digest(canonical(outgoing)),
@@ -199,6 +269,19 @@ def main():
 
             with patch.object(self.policy, 'payload', transform):
                 return super().call_policy()
+
+        def tokens_used(self):
+            """Input + output tokens of the successful physical calls of this search (reasoning is inside output)."""
+            total = 0
+            for f in (self.output.parent / 'API_LEDGER.physical').glob('*.response'):
+                try:
+                    body = json.loads(f.read_bytes())
+                except ValueError:
+                    continue
+                u = body.get('usage') if isinstance(body, dict) else None
+                if body.get('status') == 'completed' and isinstance(u, dict):
+                    total += int(u.get('input_tokens') or 0) + int(u.get('output_tokens') or 0)
+            return total
 
         def run_analysis(self, config, with_fit=False, with_history=False, with_probe=False, classification=False, ale=False):
             """Run the author's pending analyze() on DEV with the best program's fitted predictions."""
@@ -217,7 +300,7 @@ def main():
                 self.tool_runs = count + 1
                 folder = self.output.parent / 'analysis' / f'{count:02d}'
                 try:
-                    import ale_analysis
+                    ale_analysis = analysis_module(self.config)
                     # The evaluator's own leaves (with OUTPUTS.json); 'evaluations' only keeps copies of the receipts.
                     leaves = sorted((self.output.parent / 'native-evaluations').glob('????-' + best['source_sha256'][:12]))
                     if not leaves:
@@ -300,7 +383,7 @@ def main():
             return leaves[0] if leaves else None
 
         def inst_cases(self, config, best, best_leaf, best_rows):
-            import ale_analysis
+            ale_analysis = analysis_module(self.config)
             frozen = json.loads(Path(config['adapter_config']['data_path']).read_bytes())
             out = []
             programs = [('best', best, best_leaf, best_rows)]
@@ -585,7 +668,7 @@ def main():
             if receipt.get('json_format_failure') or not receipt.get('decision_object_admitted'):
                 original = (receipt.get('json_format_failure') or {}).get('original_response')
                 parsed = None
-                if variant_of(self) in ('open_alefirst2', 'open_alefirst2e') and len(self.observations) <= 1:
+                if row.get('first_draft_step'):
                     code = lean.last_cpp_block(original)
                     if code is not None:
                         parsed = dict(source=code)
@@ -604,6 +687,26 @@ def main():
             reply = copy.deepcopy(reply)
             row['reply_keys'] = sorted(reply) if isinstance(reply, dict) else None
             variant = variant_of(self)
+            if variant in lean.BUDGET_ARMS:
+                spent = self.tokens_used()
+                row['tokens_after_reply'] = spent
+                if spent > lean.TOKEN_LIMIT:  # this reply crossed the budget: not evaluated, the search stops
+                    row['outcome'] = 'TOKEN_BUDGET_EXCEEDED'
+                    formal.TRIALS = self.policy.calls
+                    row['trials'] = formal.TRIALS
+                    decision.clear()
+                    decision.update(action='FINALIZE', reason='token budget exceeded', evidence_refs=[])
+                    self.save_open()
+                    return super().apply(decision)
+            if variant in lean.PROC_ARMS and isinstance(reply, dict):
+                fields, bad = lean.proc_fields(reply)
+                self.__dict__.setdefault('proc_rows', []).append(dict(fields, obs_index=len(self.observations), slot=context['slot']))
+                row.update(proc=fields, proc_noncompliant=bad)
+            if variant == 'open_labfix' and isinstance(reply, dict):
+                ask = reply.pop('analysis', None)
+                row['fix_requested'] = ask
+                if ask is True or (isinstance(ask, str) and ask.strip().lower() in ('true', 'yes', '1')):
+                    reply['analysis'] = lean.FIXED_ANALYZE
             if variant in lean.Q_ARMS and isinstance(reply, dict) and reply.get('submit') is False:
                 q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
                 analysis = reply.get('analysis')
@@ -640,8 +743,9 @@ def main():
                 decision.update(action='FINALIZE', reason='analysis only', evidence_refs=[])
                 self.save_open()
                 return super().apply(decision)
-            if variant in ('open_aleedit', 'open_alefirst2e') and isinstance(reply, dict) and not reply.get('source') and isinstance(reply.get('edits'), list):
-                valid = [o for o in self.observations if o.get('eligible_for_frontier')]
+            if variant in ('open_aleedit', 'open_alefirst2e', 'open_alefirst3e') and isinstance(reply, dict) and not reply.get('source') and isinstance(reply.get('edits'), list):
+                parents = self.observations[:1] if row.get('opening_slot') else self.observations
+                valid = [o for o in parents if o.get('eligible_for_frontier')]
                 problem = None
                 if not valid:
                     problem = 'No measured program to edit yet; send "source".'
@@ -683,9 +787,9 @@ def main():
                 q = self.__dict__.setdefault('q_state', dict(since_eval=0, total=0))
                 q['since_eval'] = 0
                 q['refused'] = 0
-            if (variant in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e') and isinstance(reply, dict) and isinstance(reply.get('source'), str)
+            if (variant in ('open_alefirst', 'open_alefirst2', 'open_alefirst2e', 'open_alefirst3e') and isinstance(reply, dict) and isinstance(reply.get('source'), str)
                     and reply['source'].strip() and len(self.observations) <= 1
-                    and not self.__dict__.get('precheck_done')):
+                    and row.get('opening_slot', 1) == 1 and not self.__dict__.get('precheck_done')):
                 self.precheck_done = True  # one precheck (and at most one refund) per search
                 problem = self.ale_precheck(lean.carry_cpp(reply['source']))
                 row['precheck'] = dict(passed=problem is None, problem=(problem or '')[:400])
@@ -693,9 +797,9 @@ def main():
                     self.first2_refused = reply['source'][:60000]
                     formal.TRIALS += 1  # no evaluation was used: the logical decision is refunded
                     row.update(outcome='REPLY_REJECTED', code='PRECHECK', error=problem[:400], trials=formal.TRIALS)
-                    self.open_problem = ('PRECHECK: before its first evaluation your program was compiled and run on the first %d DEV '
+                    self.open_problem = ('PRECHECK: before its first evaluation your program was %s on the first %d DEV '
                                          'cases and failed. %s Nothing was evaluated; that decision was refunded (once per search). '
-                                         'Fix the program and send it again.' % (lean.PRECHECK_CASES, problem))
+                                         'Fix the program and send it again.' % (lean.PRECHECK_VERB, lean.PRECHECK_CASES, problem))
                     self.save_open()
                     self._paid_admission_response = None
                     return self.reject_paid_admission(response, FormatRejection('PRECHECK', '$', problem[:300]))
@@ -808,7 +912,8 @@ def main():
 
         def exact_identity(response, model):
             value = reported_identity(response, model)
-            if value['reported_model'] != MODEL or (response.get('reasoning') or {}).get('effort') != EFFORT:
+            served = set(filter(None, os.environ.get('MECH_OPEN_SERVED', '').split(','))) or {MODEL}
+            if value['reported_model'] not in served or (response.get('reasoning') or {}).get('effort') != EFFORT:
                 raise ValueError('Provider did not confirm ' + MODEL + ' ' + EFFORT)
             return value
 

@@ -24,8 +24,10 @@ witness/      method and task adapters (one import namespace; modules import eac
   ale_analysis.py   analysis sandbox for program tasks: analyze(cases)
   sr_*.py           LLM-SRBench boards: builder, sandboxed evaluator, worker, verifier binding
   ale_*.py          ALE-Bench boards: builder, evaluator, worker, binding, sealed private evaluation
+  at_*.py           AlgoTune boards: data preparation, reference timing, builder, judge service, analysis sandbox, test scorer
   fcs_*.py          FrontierCS boards: builder, evaluator, binding, sealed blind
-baselines/    adapters for the external baselines (OpenEvolve, ShinkaEvolve, EvoX, CORAL; AgentDiscover optional) on the same boards
+baselines/    adapters for the external baselines (OpenEvolve, ShinkaEvolve, EvoX, CORAL; AgentDiscover optional) on the same boards,
+              and Witness as a plug-in inside OpenEvolve and ShinkaEvolve
 analysis/     pre-registered problem selection
 configs/      pre-registered problem sets
 docs/         method, protocol and harness notes
@@ -47,7 +49,9 @@ Every arm, including the ablations, is defined in `witness/lean.py` (`ARMS`). Th
 | `open_labnl` | **Witness, equation discovery**: See + Ask + Accumulate (300 characters × last 4 notebook entries). |
 | `open_alediag` | Naive author + **See** (per-case diagnostics), program tasks. |
 | `open_alelab` | See + Ask + Accumulate, program tasks (ALE-Bench, FrontierCS); base of the program-task variants. |
-| `open_alefirst2e` | **Witness, program tasks**: `open_alelab` with a dedicated first-program step (compile precheck on the first DEV cases) and find/replace edits. |
+| `open_alefirst2e` | `open_alelab` with a dedicated first-program step (compile precheck on the first DEV cases) and find/replace edits. |
+| `open_alefirst3e` | **Witness, program tasks** (ALE-Bench, AlgoTune): `open_alefirst2e` with three independent first programs instead of one. All three count in the 12 evaluations; the search continues from the best. |
+| `open_toolnl`, `open_procb`, `open_procw`, `open_labfix`, `open_naive40k`, `open_labnl40k` | Controlled comparisons that change one thing at a time; see [docs/method.md](docs/method.md). |
 
 The other arms are the ablations and variants listed in [docs/method.md](docs/method.md): process scaffolds, thicker system diagnostics, tools that operate the fitted model, and second-round variants of the base arms.
 
@@ -59,13 +63,14 @@ This is the research code that produced the paper's experiments. It runs inside 
 
 - **Equation discovery**: [LLM-SRBench](https://github.com/deep-symbolic-mathematics/llm-srbench) LSR-Synth problems (biology, chemistry, materials science, physics); out-of-domain NMSE on the benchmark's OOD split.
 - **Heuristic programming**: [ALE-Bench](https://github.com/SakanaAI/ALE-Bench) Lite problems; private-set performance from the toolkit.
+- **Program speed**: [AlgoTune](https://github.com/oripress/AlgoTune) tasks; speedup over the reference solver on the official test instances.
 - **Algorithmic problems**: [FrontierCS](https://github.com/FrontierCS/Frontier-CS) algorithmic track with a local judge.
 
 Datasets and toolkits are downloaded separately under their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Model
 
-All runs use `gpt-6.2-sol` at `reasoning.effort=low` for the author and for every baseline role, and check the provider's reported model and effort on every response. The effort-scaling diagnostic sets `MECH_OPEN_EFFORT`.
+All runs use `gpt-6.2-sol` at `reasoning.effort=low` for the author and for every baseline role, and check the provider's reported model and effort on every response. The effort-scaling diagnostic sets `MECH_OPEN_EFFORT`; the model-generation diagnostic sets `MECH_OPEN_MODEL`.
 
 ## License
 

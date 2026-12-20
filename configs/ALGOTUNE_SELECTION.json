@@ -1,0 +1,600 @@
+{
+ "seed": 20261218,
+ "rule": "see analysis/algotune_selection.py",
+ "listed": [
+  {
+   "category": "matrix_operations",
+   "task": "cholesky_factorization",
+   "n": 1660,
+   "published_reference_ms": 109.5,
+   "published_median": 1.1,
+   "published_max": 1.36,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "graph",
+   "task": "count_connected_components",
+   "n": 1707,
+   "published_reference_ms": 90.7,
+   "published_median": 4.6,
+   "published_max": 102.82,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "numerical_methods",
+   "task": "cumulative_simpson_1d",
+   "n": 4443523,
+   "published_reference_ms": 93.6,
+   "published_median": 7.61,
+   "published_max": 15.91,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "numerical_methods",
+   "task": "cumulative_simpson_multid",
+   "n": 423,
+   "published_reference_ms": 105.1,
+   "published_median": 1.0,
+   "published_max": 29.12,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "signal_processing",
+   "task": "dct_type_I_scipy_fftpack",
+   "n": 1958,
+   "published_reference_ms": 139.0,
+   "published_median": 1.05,
+   "published_max": 2.81,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "graph",
+   "task": "dijkstra_from_indices",
+   "n": 5271,
+   "published_reference_ms": 103.1,
+   "published_median": 1.0,
+   "published_max": 5.71,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "signal_processing",
+   "task": "dst_type_II_scipy_fftpack",
+   "n": 2054,
+   "published_reference_ms": 88.1,
+   "published_median": 1.14,
+   "published_max": 5.84,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "graph",
+   "task": "edge_expansion",
+   "n": 4408,
+   "published_reference_ms": 36.3,
+   "published_median": 1.0,
+   "published_max": 271.84,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "eigenvalues_complex",
+   "n": 474,
+   "published_reference_ms": 99.8,
+   "published_median": 1.46,
+   "published_max": 1.49,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "eigenvalues_real",
+   "n": 875,
+   "published_reference_ms": 125.0,
+   "published_median": 2.45,
+   "published_max": 2.52,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "eigenvectors_complex",
+   "n": 463,
+   "published_reference_ms": 101.1,
+   "published_median": 1.02,
+   "published_max": 1.04,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "eigenvectors_real",
+   "n": 827,
+   "published_reference_ms": 110.3,
+   "published_median": 1.01,
+   "published_max": 1.16,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "signal_processing",
+   "task": "fft_cmplx_scipy_fftpack",
+   "n": 1860,
+   "published_reference_ms": 82.9,
+   "published_median": 2.32,
+   "published_max": 4.46,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvalues_complex",
+   "n": 272,
+   "published_reference_ms": 99.6,
+   "published_median": 3.64,
+   "published_max": 5.59,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvalues_real",
+   "n": 668,
+   "published_reference_ms": 102.2,
+   "published_median": 2.42,
+   "published_max": 5.34,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvectors_complex",
+   "n": 269,
+   "published_reference_ms": 99.4,
+   "published_median": 2.45,
+   "published_max": 3.36,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvectors_real",
+   "n": 574,
+   "published_reference_ms": 107.1,
+   "published_median": 1.44,
+   "published_max": 4.96,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "graph",
+   "task": "graph_laplacian",
+   "n": 44505,
+   "published_reference_ms": 101.5,
+   "published_median": 1.0,
+   "published_max": 74.91,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "nonconvex_optimization",
+   "task": "l0_pruning",
+   "n": 695029,
+   "published_reference_ms": 103.0,
+   "published_median": 1.41,
+   "published_max": 24.7,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "linear_system_solver",
+   "n": 1450,
+   "published_reference_ms": 103.2,
+   "published_median": 1.06,
+   "published_max": 27.43,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "lu_factorization",
+   "n": 1104,
+   "published_reference_ms": 113.4,
+   "published_median": 1.0,
+   "published_max": 35.31,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "matrix_exponential",
+   "n": 555,
+   "published_reference_ms": 106.6,
+   "published_median": 1.0,
+   "published_max": 2.13,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "matrix_exponential_sparse",
+   "n": 318,
+   "published_reference_ms": 105.0,
+   "published_median": 1.0,
+   "published_max": 1.0,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "matrix_multiplication",
+   "n": 790,
+   "published_reference_ms": 105.9,
+   "published_median": 1.0,
+   "published_max": 1.68,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "matrix_sqrt",
+   "n": 281,
+   "published_reference_ms": 101.3,
+   "published_median": 1.0,
+   "published_max": 1.06,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "outer_product",
+   "n": 10630,
+   "published_reference_ms": 106.1,
+   "published_median": 1.01,
+   "published_max": 2.53,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "numerical_methods",
+   "task": "polynomial_mixed",
+   "n": 415,
+   "published_reference_ms": 104.0,
+   "published_median": 1.01,
+   "published_max": 99.78,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "numerical_methods",
+   "task": "polynomial_real",
+   "n": 396,
+   "published_reference_ms": 99.4,
+   "published_median": 1.0,
+   "published_max": 138.47,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "psd_cone_projection",
+   "n": 349,
+   "published_reference_ms": 101.9,
+   "published_median": 8.73,
+   "published_max": 12.02,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "matrix_operations",
+   "task": "qr_factorization",
+   "n": 971,
+   "published_reference_ms": 105.5,
+   "published_median": 1.04,
+   "published_max": 9.57,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": true
+  },
+  {
+   "category": "cryptography",
+   "task": "sha256_hashing",
+   "n": 183042,
+   "published_reference_ms": 171.0,
+   "published_median": 1.0,
+   "published_max": 1.0,
+   "published_agents": 18,
+   "missing_packages": [
+    "cryptography"
+   ],
+   "eligible": false
+  },
+  {
+   "category": "signal_processing",
+   "task": "shift_2d",
+   "n": 1047,
+   "published_reference_ms": 83.5,
+   "published_median": 1.0,
+   "published_max": 1.03,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "svd",
+   "n": 474,
+   "published_reference_ms": 117.6,
+   "published_median": 1.02,
+   "published_max": 1.62,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "matrix_operations",
+   "task": "toeplitz_solver",
+   "n": 8588,
+   "published_reference_ms": 100.0,
+   "published_median": 1.0,
+   "published_max": 1.02,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  },
+  {
+   "category": "signal_processing",
+   "task": "zoom_2d",
+   "n": 971,
+   "published_reference_ms": 104.8,
+   "published_median": 1.0,
+   "published_max": 1.04,
+   "published_agents": 18,
+   "missing_packages": [],
+   "eligible": false
+  }
+ ],
+ "eligible": [
+  "count_connected_components",
+  "cumulative_simpson_1d",
+  "cumulative_simpson_multid",
+  "dct_type_I_scipy_fftpack",
+  "dijkstra_from_indices",
+  "dst_type_II_scipy_fftpack",
+  "edge_expansion",
+  "eigenvalues_real",
+  "fft_cmplx_scipy_fftpack",
+  "generalized_eigenvalues_complex",
+  "generalized_eigenvalues_real",
+  "generalized_eigenvectors_complex",
+  "generalized_eigenvectors_real",
+  "graph_laplacian",
+  "l0_pruning",
+  "linear_system_solver",
+  "lu_factorization",
+  "matrix_exponential",
+  "outer_product",
+  "polynomial_mixed",
+  "polynomial_real",
+  "psd_cone_projection",
+  "qr_factorization"
+ ],
+ "probe": [
+  {
+   "category": "graph",
+   "task": "count_connected_components",
+   "n": 1707,
+   "published_reference_ms": 90.7,
+   "published_median": 4.6,
+   "published_max": 102.82,
+   "published_agents": 18
+  },
+  {
+   "category": "numerical_methods",
+   "task": "cumulative_simpson_1d",
+   "n": 4443523,
+   "published_reference_ms": 93.6,
+   "published_median": 7.61,
+   "published_max": 15.91,
+   "published_agents": 18
+  },
+  {
+   "category": "numerical_methods",
+   "task": "cumulative_simpson_multid",
+   "n": 423,
+   "published_reference_ms": 105.1,
+   "published_median": 1.0,
+   "published_max": 29.12,
+   "published_agents": 18
+  },
+  {
+   "category": "graph",
+   "task": "dijkstra_from_indices",
+   "n": 5271,
+   "published_reference_ms": 103.1,
+   "published_median": 1.0,
+   "published_max": 5.71,
+   "published_agents": 18
+  },
+  {
+   "category": "graph",
+   "task": "edge_expansion",
+   "n": 4408,
+   "published_reference_ms": 36.3,
+   "published_median": 1.0,
+   "published_max": 271.84,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "eigenvalues_real",
+   "n": 875,
+   "published_reference_ms": 125.0,
+   "published_median": 2.45,
+   "published_max": 2.52,
+   "published_agents": 18
+  },
+  {
+   "category": "signal_processing",
+   "task": "fft_cmplx_scipy_fftpack",
+   "n": 1860,
+   "published_reference_ms": 82.9,
+   "published_median": 2.32,
+   "published_max": 4.46,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvalues_complex",
+   "n": 272,
+   "published_reference_ms": 99.6,
+   "published_median": 3.64,
+   "published_max": 5.59,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvalues_real",
+   "n": 668,
+   "published_reference_ms": 102.2,
+   "published_median": 2.42,
+   "published_max": 5.34,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvectors_complex",
+   "n": 269,
+   "published_reference_ms": 99.4,
+   "published_median": 2.45,
+   "published_max": 3.36,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "generalized_eigenvectors_real",
+   "n": 574,
+   "published_reference_ms": 107.1,
+   "published_median": 1.44,
+   "published_max": 4.96,
+   "published_agents": 18
+  },
+  {
+   "category": "graph",
+   "task": "graph_laplacian",
+   "n": 44505,
+   "published_reference_ms": 101.5,
+   "published_median": 1.0,
+   "published_max": 74.91,
+   "published_agents": 18
+  },
+  {
+   "category": "nonconvex_optimization",
+   "task": "l0_pruning",
+   "n": 695029,
+   "published_reference_ms": 103.0,
+   "published_median": 1.41,
+   "published_max": 24.7,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "linear_system_solver",
+   "n": 1450,
+   "published_reference_ms": 103.2,
+   "published_median": 1.06,
+   "published_max": 27.43,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "lu_factorization",
+   "n": 1104,
+   "published_reference_ms": 113.4,
+   "published_median": 1.0,
+   "published_max": 35.31,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "matrix_exponential",
+   "n": 555,
+   "published_reference_ms": 106.6,
+   "published_median": 1.0,
+   "published_max": 2.13,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "outer_product",
+   "n": 10630,
+   "published_reference_ms": 106.1,
+   "published_median": 1.01,
+   "published_max": 2.53,
+   "published_agents": 18
+  },
+  {
+   "category": "numerical_methods",
+   "task": "polynomial_mixed",
+   "n": 415,
+   "published_reference_ms": 104.0,
+   "published_median": 1.01,
+   "published_max": 99.78,
+   "published_agents": 18
+  },
+  {
+   "category": "numerical_methods",
+   "task": "polynomial_real",
+   "n": 396,
+   "published_reference_ms": 99.4,
+   "published_median": 1.0,
+   "published_max": 138.47,
+   "published_agents": 18
+  },
+  {
+   "category": "matrix_operations",
+   "task": "psd_cone_projection",
+   "n": 349,
+   "published_reference_ms": 101.9,
+   "published_median": 8.73,
+   "published_max": 12.02,
+   "published_agents": 18
+  }
+ ]
+}
